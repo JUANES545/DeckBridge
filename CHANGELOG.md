@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [1.7.0] - 2026-05-18
+
+### Fixed
+
+- **Bluetooth keyboard double-dispatch:** When the Accessibility Service was enabled, every key event reached `notifyKeyEvent` twice — once from `MainActivity.dispatchKeyEvent` and once from `DeckBridgeAccessibilityService.onKeyEvent` — causing each macro action to be sent to the host twice. Added `isMainActivityForeground` flag in `DeckBridgeApplication`, set by `MainActivity` in `onResume`/`onStop` (excluding config changes), which the Accessibility Service checks before forwarding events.
+- **Bluetooth keep-alive never activating:** `findConnectedKeyboardBtDevice` relied on the hidden `BluetoothDevice.getBatteryLevel()` reflection API to identify the keyboard. On Android 12+ this API is increasingly restricted — it returns `-1` or throws — causing the keep-alive loop to retry every 10 s indefinitely without ever opening a GATT connection. The fix now matches by `physicalKeyboard.deviceName` first (already known from InputDevice scanning), falling back to the battery-level heuristic. Also replaces the deprecated `BluetoothAdapter.getDefaultAdapter()` with `BluetoothManager.adapter`.
+
 ## [1.6.0] - 2026-04-23
 
 ### Added
