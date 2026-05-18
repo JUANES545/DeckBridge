@@ -23,6 +23,13 @@ class DeckBridgeApplication : Application() {
 
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /**
+     * True while MainActivity is in the foreground (between onResume and onStop, excluding
+     * config changes). Used by DeckBridgeAccessibilityService to skip key event forwarding
+     * when MainActivity.dispatchKeyEvent already handles the same event.
+     */
+    @Volatile var isMainActivityForeground: Boolean = false
+
     lateinit var repository: DeckBridgeRepository
         private set
 

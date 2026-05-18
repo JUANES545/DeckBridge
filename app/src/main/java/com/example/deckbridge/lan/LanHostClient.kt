@@ -76,6 +76,11 @@ class LanHostClient {
                 if (!root.optBoolean("ok")) {
                     return@withContext LanHealthResult(false, "Agent replied ok=false", null)
                 }
+                // Reject responses from the Android MacBridgeServer (self-connection).
+                // MacBridgeServer returns "device":"android" instead of "agent_os".
+                if (root.optString("device", "").trim().equals("android", ignoreCase = true)) {
+                    return@withContext LanHealthResult(false, "Endpoint is Android MacBridgeServer, not a PC agent", null)
+                }
                 root.optString("agent_os", "").trim().takeIf { it.isNotEmpty() }?.let { os ->
                     DeckBridgeLog.lan("health agent_os=$os url=$base")
                 }
@@ -243,6 +248,10 @@ class LanHostClient {
                 val j = JSONObject(text)
                 if (!j.optBoolean("ok")) {
                     return@withContext LanAgentProbeSnapshot(false, "not ok", false, false, null)
+                }
+                // Reject the Android MacBridgeServer (self-connection guard).
+                if (j.optString("device", "").trim().equals("android", ignoreCase = true)) {
+                    return@withContext LanAgentProbeSnapshot(false, "android_self_connection", false, false, null)
                 }
                 val agentOs = j.optString("agent_os", "").trim().takeIf { it.isNotEmpty() }
                 val pairing = j.optJSONObject("pairing")

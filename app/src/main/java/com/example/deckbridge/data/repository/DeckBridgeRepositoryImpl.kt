@@ -1,6 +1,7 @@
 package com.example.deckbridge.data.repository
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
@@ -1097,18 +1098,46 @@ class DeckBridgeRepositoryImpl(
         keepAliveGatt = null
     }
 
-    @Suppress("DiscouragedPrivateApi", "UNCHECKED_CAST")
     private fun findConnectedKeyboardBtDevice(): android.bluetooth.BluetoothDevice? {
         return try {
-            val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter() ?: return null
-            val getBonded = adapter.javaClass.getMethod("getBondedDevices")
-            val bonded = (getBonded.invoke(adapter) as? Set<android.bluetooth.BluetoothDevice>) ?: return null
-            val getBatteryLevel = android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel")
-            // Return the first bonded device with a known (≥0) battery level — the keyboard
-            bonded.firstOrNull { d ->
-                val lvl = try { getBatteryLevel.invoke(d) as? Int ?: -1 } catch (_: Exception) { -1 }
-                lvl >= 0
+            val manager = app.getSystemService(android.bluetooth.BluetoothManager::class.java)
+                ?: return null
+            val adapter = manager.adapter ?: return null
+            // BLUETOOTH_CONNECT is verified by maybeStartKeepAlive before we reach here.
+            @SuppressLint("MissingPermission")
+            val bonded = adapter.bondedDevices ?: return null
+
+            // Primary strategy: match by the keyboard name already known from InputDevice scanning.
+            val keyboardName = _appState.value.physicalKeyboard.deviceName
+            if (!keyboardName.isNullOrBlank()) {
+                @SuppressLint("MissingPermission")
+                val byName = bonded.firstOrNull { it.name?.equals(keyboardName, ignoreCase = true) == true }
+                if (byName != null) {
+                    DeckBridgeLog.state("findConnectedKeyboardBtDevice: matched by name=\"$keyboardName\"")
+                    return byName
+                }
             }
+
+            // Fallback: hidden getBatteryLevel() to identify an active BT device.
+            @Suppress("DiscouragedPrivateApi")
+            val getBatteryLevel = runCatching {
+                android.bluetooth.BluetoothDevice::class.java.getMethod("getBatteryLevel")
+            }.getOrNull()
+            if (getBatteryLevel != null) {
+                val byBattery = bonded.firstOrNull { d ->
+                    val lvl = try { getBatteryLevel.invoke(d) as? Int ?: -1 } catch (_: Exception) { -1 }
+                    lvl >= 0
+                }
+                if (byBattery != null) {
+                    @SuppressLint("MissingPermission")
+                    val name = byBattery.name
+                    DeckBridgeLog.state("findConnectedKeyboardBtDevice: matched by battery level, name=\"$name\"")
+                    return byBattery
+                }
+            }
+
+            DeckBridgeLog.state("findConnectedKeyboardBtDevice: no match found (bonded=${bonded.size})")
+            null
         } catch (e: Exception) {
             DeckBridgeLog.state("findConnectedKeyboardBtDevice failed: ${e.message}")
             null

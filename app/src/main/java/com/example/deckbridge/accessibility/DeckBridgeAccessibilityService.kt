@@ -33,7 +33,9 @@ class DeckBridgeAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val app = application as? DeckBridgeApplication ?: return false
-        // Forward to the repository — same path as foreground key events in MainActivity.
+        // Skip when MainActivity is in the foreground: dispatchKeyEvent already handles the event.
+        // Forwarding here too would cause every key press to trigger the action twice.
+        if (app.isMainActivityForeground) return false
         app.repository.notifyKeyEvent(event)
         // Return false so the target app still receives the key.
         return false

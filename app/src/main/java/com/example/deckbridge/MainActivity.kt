@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        (application as DeckBridgeApplication).isMainActivityForeground = true
         // Stop background service — app is visible again.
         DeckBridgeService.stop(this)
         appRepository().refreshAttachedKeyboards()
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
         // Config changes (rotation, keyboard connect) also trigger onStop/onResume — skip those
         // to avoid the startForegroundService race condition on Samsung Exynos devices.
         if (!isChangingConfigurations) {
+            (application as DeckBridgeApplication).isMainActivityForeground = false
             DeckBridgeService.start(this)
         }
         super.onStop()
