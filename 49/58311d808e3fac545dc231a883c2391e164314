@@ -1,0 +1,22 @@
+CLAUDE.md
+  2dad944b5fe13d8e 1-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.8",
+  "base_commit_sha": "4958311d808e3fac545dc231a883c2391e164314",
+  "prompts": {
+    "2dad944b5fe13d8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e39d2023-8633-41b3-ad4e-8e18f497b01a",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>",
+      "total_additions": 0,
+      "total_deletions": 0,
+      "accepted_lines": 121,
+      "overriden_lines": 0
+    }
+  }
+}
