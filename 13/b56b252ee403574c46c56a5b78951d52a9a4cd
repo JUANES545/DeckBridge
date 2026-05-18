@@ -1,0 +1,54 @@
+app/src/main/java/com/example/deckbridge/data/repository/DeckBridgeRepositoryImpl.kt
+  2dad944b5fe13d8e 4,1103-1136,1138-1140
+app/src/main/java/com/example/deckbridge/accessibility/DeckBridgeAccessibilityService.kt
+  2dad944b5fe13d8e 36-38
+app/src/main/java/com/example/deckbridge/lan/LanHostClient.kt
+  34d398e694028059 79-83,252-255
+app/src/main/java/com/example/deckbridge/MainActivity.kt
+  2dad944b5fe13d8e 102,126
+app/src/main/java/com/example/deckbridge/DeckBridgeApplication.kt
+  2dad944b5fe13d8e 26-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.8",
+  "base_commit_sha": "13b56b252ee403574c46c56a5b78951d52a9a4cd",
+  "prompts": {
+    "2dad944b5fe13d8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e39d2023-8633-41b3-ad4e-8e18f497b01a",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>",
+      "total_additions": 171,
+      "total_deletions": 10,
+      "accepted_lines": 171,
+      "overriden_lines": 0
+    },
+    "34d398e694028059": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "33377b74-07e7-4bb9-ba40-419307512ed6",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>",
+      "total_additions": 9,
+      "total_deletions": 0,
+      "accepted_lines": 9,
+      "overriden_lines": 0
+    },
+    "4cdbd6e2fa79fdc9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b8ab4d0a-3d75-45f5-8100-3962ff2475ac",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>",
+      "total_additions": 7289,
+      "total_deletions": 0,
+      "accepted_lines": 7284,
+      "overriden_lines": 13
+    }
+  }
+}
