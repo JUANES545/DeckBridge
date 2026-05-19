@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [1.8.0] - 2026-05-18
+
+### Changed
+
+- **Onboarding page 2 — real agent download links:** replaced the placeholder URL with per-OS download links pointing to the Windows agent (`DeckBridgePcAgent`) and macOS agent (`DeckBridgeMacAgent`) GitHub releases. Both links are shown simultaneously so users know where to go before pairing. The "(placeholder)" label in the hint text was removed.
+
+### Fixed
+
+- **README — host agent repositories linked:** the "Host agents" section now includes a table with direct links to `DeckBridgePcAgent` and `DeckBridgeMacAgent` repositories and their release pages.
+
 ## [1.7.0] - 2026-05-18
 
 ### Fixed
