@@ -29,7 +29,14 @@ DeckBridge is designed around **first-party host agents** on the same network:
 | **Pairing** | Guided **PC connection** flow with **QR** payload handoff so the phone trusts the right host |
 | **Trust & recovery** | Settings let you refresh endpoints, re-run discovery, and open **“add another computer”** when you change machines |
 
-Agents run **outside** this repository (Windows / macOS installers or binaries maintained separately). This repo ships **only the Android app** (`:app`).
+Each agent lives in its own repository:
+
+| Platform | Repository | Latest release |
+|----------|-----------|---------------|
+| **Windows** | [DeckBridgePcAgent](https://github.com/JUANES545/DeckBridgePcAgent) | [Releases](https://github.com/JUANES545/DeckBridgePcAgent/releases/latest) |
+| **macOS** | [DeckBridgeMacAgent](https://github.com/JUANES545/DeckBridgeMacAgent) | [Releases](https://github.com/JUANES545/DeckBridgeMacAgent/releases/latest) |
+
+This repo ships **only the Android app** (`:app`).
 
 ```mermaid
 flowchart TB

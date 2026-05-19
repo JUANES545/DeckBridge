@@ -415,9 +415,16 @@ private fun OnboardingPageDesktop(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.onboarding_download_placeholder_url),
+                        text = "Windows  →  ${stringResource(R.string.onboarding_agent_url_windows)}",
                         color = OnboardingTheme.accent,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "macOS    →  ${stringResource(R.string.onboarding_agent_url_mac)}",
+                        color = OnboardingTheme.accent,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Spacer(Modifier.height(20.dp))
@@ -492,9 +499,17 @@ private fun OnboardingPageDesktop(
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.onboarding_download_placeholder_url),
+                    text = "Windows  →  ${stringResource(R.string.onboarding_agent_url_windows)}",
                     color = OnboardingTheme.accent,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "macOS    →  ${stringResource(R.string.onboarding_agent_url_mac)}",
+                    color = OnboardingTheme.accent,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
