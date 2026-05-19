@@ -1,0 +1,27 @@
+app/src/main/res/values-es/strings.xml
+  s_2dad944b5fe13d::t_cd28999ea8735d 390-392
+  s_2dad944b5fe13d::t_40e397c2615b20 402
+app/src/main/res/values/strings.xml
+  s_2dad944b5fe13d::t_4726ebfa8dff88 410-412,422
+app/src/main/java/com/example/deckbridge/ui/onboarding/OnboardingFlow.kt
+  s_2dad944b5fe13d::t_bd1a662e55179d 418,420-427
+  s_2dad944b5fe13d::t_02dc53eb6fdb54 502,504-512
+README.md
+  s_2dad944b5fe13d::t_72fd488e5bb859 32-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.8",
+  "base_commit_sha": "eddb5f168db612b2646da44dc4669fad962e3ceb",
+  "prompts": {},
+  "sessions": {
+    "s_2dad944b5fe13d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e39d2023-8633-41b3-ad4e-8e18f497b01a",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>"
+    }
+  }
+}
