@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_2dad944b5fe13d::t_ab782f37b3faa0 9-14
+app/build.gradle.kts
+  s_2dad944b5fe13d::t_3a1274f0898270 26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.0",
+  "base_commit_sha": "4d8a490f08de91554ac20bb6635f7f918a2ff7c1",
+  "prompts": {},
+  "sessions": {
+    "s_2dad944b5fe13d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e39d2023-8633-41b3-ad4e-8e18f497b01a",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>"
+    }
+  }
+}
