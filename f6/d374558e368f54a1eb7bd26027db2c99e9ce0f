@@ -1,0 +1,34 @@
+CHANGELOG.md
+  s_2dad944b5fe13d::t_c964f8fe550508 9-14
+app/src/main/res/values/strings.xml
+  s_2dad944b5fe13d::t_9484f40023bd7e 410-411,422-423
+app/src/main/res/values-es/strings.xml
+  s_2dad944b5fe13d::t_aef62308ff0505 390-391,402-403
+app/src/main/java/com/example/deckbridge/ui/onboarding/OnboardingFlow.kt
+  s_2dad944b5fe13d::t_48163b4c0c54d3 361-362
+  s_2dad944b5fe13d::t_49b7be95d0cb4c 493-495,497-505,507,509,514,521
+  s_2dad944b5fe13d::t_f16a9ffc8daefd 360
+  s_2dad944b5fe13d::t_114ed8c3023e94 416-418,420-428,430,432,437,444
+  s_2dad944b5fe13d::t_0e43573b3102ed 58
+  s_2dad944b5fe13d::t_f6a1663b737df2 433,510
+  s_2dad944b5fe13d::t_43a77796a82108 31,33
+  s_2dad944b5fe13d::t_47f55bd67aee4e 419,496
+app/build.gradle.kts
+  s_2dad944b5fe13d::t_ce26571f1a83fb 26-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.0",
+  "base_commit_sha": "f6d374558e368f54a1eb7bd26027db2c99e9ce0f",
+  "prompts": {},
+  "sessions": {
+    "s_2dad944b5fe13d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e39d2023-8633-41b3-ad4e-8e18f497b01a",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "Juan Mejía <juanes.reich@gmail.com>"
+    }
+  }
+}
