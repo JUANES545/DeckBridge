@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [1.9.0] - 2026-05-23
+
+### Fixed
+
+- **Onboarding agent links:** page 2 now correctly links to the unified [DeckBridgeAgent](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) repo (macOS + Windows) instead of the archived `DeckBridgePcAgent` and `DeckBridgeMacAgent` repos.
+
 ## [1.8.0] - 2026-05-18
 
 ### Changed
