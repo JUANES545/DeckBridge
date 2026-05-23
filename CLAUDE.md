@@ -119,3 +119,12 @@ update/         AppUpdateManager, UpdateInfo, UpdateState
 ### Versioning
 
 `versionCode` and `versionName` live in `app/build.gradle.kts`. Changelog is in `CHANGELOG.md`. GitHub Releases attach a signed APK per tag.
+
+## Related repositories
+
+| Repo | Description |
+|---|---|
+| [DeckBridgeAgent](https://github.com/JUANES545/DeckBridgeAgent) | Cross-platform host agent (macOS + Windows) — single codebase, `server.py` entry point |
+| [studio](https://github.com/JUANES545/studio) | Personal Studio page showcasing all projects |
+
+The host agent protocol (ports, pairing v1 API, action JSON contract) is documented in `DeckBridgeAgent/README.md`.
