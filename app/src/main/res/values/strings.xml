@@ -407,9 +407,9 @@
     <!-- First-run onboarding (EN default) -->
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_share_chooser_title">Share download link</string>
-    <string name="onboarding_agent_url_windows">github.com/JUANES545/DeckBridgePcAgent/releases/latest</string>
-    <string name="onboarding_agent_url_mac">github.com/JUANES545/DeckBridgeMacAgent/releases/latest</string>
-    <string name="onboarding_download_placeholder_url">https://github.com/JUANES545/DeckBridgePcAgent/releases/latest</string>
+    <string name="onboarding_agent_url_windows">github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
+    <string name="onboarding_agent_url_mac">github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
+    <string name="onboarding_download_placeholder_url">https://github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
 
     <string name="onboarding_p1_kicker">What is DeckBridge?</string>
     <string name="onboarding_p1_title">Your phone as a focused control surface for the PC</string>

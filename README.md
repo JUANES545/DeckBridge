@@ -33,8 +33,7 @@ Each agent lives in its own repository:
 
 | Platform | Repository | Latest release |
 |----------|-----------|---------------|
-| **Windows** | [DeckBridgePcAgent](https://github.com/JUANES545/DeckBridgePcAgent) | [Releases](https://github.com/JUANES545/DeckBridgePcAgent/releases/latest) |
-| **macOS** | [DeckBridgeMacAgent](https://github.com/JUANES545/DeckBridgeMacAgent) | [Releases](https://github.com/JUANES545/DeckBridgeMacAgent/releases/latest) |
+| **Windows + macOS** | [DeckBridgeAgent](https://github.com/JUANES545/DeckBridgeAgent) | [Releases](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) |
 
 This repo ships **only the Android app** (`:app`).
 
