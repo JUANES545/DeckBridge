@@ -407,8 +407,8 @@
     <!-- First-run onboarding (EN default) -->
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_share_chooser_title">Share download link</string>
-    <string name="onboarding_agent_url_windows">github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
-    <string name="onboarding_agent_url_mac">github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
+    <string name="onboarding_agent_url_windows">https://github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
+    <string name="onboarding_agent_url_mac">https://github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
     <string name="onboarding_download_placeholder_url">https://github.com/JUANES545/DeckBridgeAgent/releases/latest</string>
 
     <string name="onboarding_p1_kicker">What is DeckBridge?</string>
@@ -419,7 +419,8 @@
 
     <string name="onboarding_p2_title">Open the desktop companion first</string>
     <string name="onboarding_p2_body">DeckBridge talks to a small agent on your computer. Leave it running so this device can pair and send commands.</string>
-    <string name="onboarding_p2_link_line">Download the agent for your OS:</string>
+    <string name="onboarding_p2_download_windows">Download for Windows</string>
+    <string name="onboarding_p2_download_mac">Download for macOS</string>
     <string name="onboarding_p2_share">Share download link</string>
     <string name="onboarding_p2_cta">Continue</string>
 

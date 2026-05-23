@@ -28,7 +28,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Laptop
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
@@ -53,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -354,6 +357,9 @@ private fun OnboardingPageDesktop(
     onShare: () -> Unit,
     onContinue: () -> Unit,
 ) {
+    val uriHandler = LocalUriHandler.current
+    val urlWindows = stringResource(R.string.onboarding_agent_url_windows)
+    val urlMac = stringResource(R.string.onboarding_agent_url_mac)
     if (isLandscape) {
         OnboardingCard(
             modifier = Modifier
@@ -407,41 +413,35 @@ private fun OnboardingPageDesktop(
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = stringResource(R.string.onboarding_p2_link_line),
-                        color = OnboardingTheme.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Windows  →  ${stringResource(R.string.onboarding_agent_url_windows)}",
-                        color = OnboardingTheme.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "macOS    →  ${stringResource(R.string.onboarding_agent_url_mac)}",
-                        color = OnboardingTheme.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(12.dp))
                     OnboardingSecondaryCta(
-                        text = stringResource(R.string.onboarding_p2_share),
-                        onClick = onShare,
+                        text = stringResource(R.string.onboarding_p2_download_windows),
+                        onClick = { uriHandler.openUri(urlWindows) },
                         modifier = Modifier.fillMaxWidth(),
                         icon = {
                             Icon(
-                                Icons.Default.Share,
+                                Icons.Default.DesktopWindows,
                                 contentDescription = null,
                                 tint = OnboardingTheme.textPrimary,
                                 modifier = Modifier.size(18.dp),
                             )
                         },
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
+                    OnboardingSecondaryCta(
+                        text = stringResource(R.string.onboarding_p2_download_mac),
+                        onClick = { uriHandler.openUri(urlMac) },
+                        modifier = Modifier.fillMaxWidth(),
+                        icon = {
+                            Icon(
+                                Icons.Default.Laptop,
+                                contentDescription = null,
+                                tint = OnboardingTheme.textPrimary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                    )
+                    Spacer(Modifier.height(12.dp))
                     OnboardingPrimaryCta(
                         text = stringResource(R.string.onboarding_p2_cta),
                         onClick = onContinue,
@@ -490,44 +490,35 @@ private fun OnboardingPageDesktop(
                     lineHeight = 22.sp,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.onboarding_p2_link_line),
-                    color = OnboardingTheme.textMuted,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Windows  →  ${stringResource(R.string.onboarding_agent_url_windows)}",
-                    color = OnboardingTheme.accent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = "macOS    →  ${stringResource(R.string.onboarding_agent_url_mac)}",
-                    color = OnboardingTheme.accent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(20.dp))
                 OnboardingSecondaryCta(
-                    text = stringResource(R.string.onboarding_p2_share),
-                    onClick = onShare,
+                    text = stringResource(R.string.onboarding_p2_download_windows),
+                    onClick = { uriHandler.openUri(urlWindows) },
                     modifier = Modifier.fillMaxWidth(),
                     icon = {
                         Icon(
-                            Icons.Default.Share,
+                            Icons.Default.DesktopWindows,
                             contentDescription = null,
                             tint = OnboardingTheme.textPrimary,
                             modifier = Modifier.size(20.dp),
                         )
                     },
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                OnboardingSecondaryCta(
+                    text = stringResource(R.string.onboarding_p2_download_mac),
+                    onClick = { uriHandler.openUri(urlMac) },
+                    modifier = Modifier.fillMaxWidth(),
+                    icon = {
+                        Icon(
+                            Icons.Default.Laptop,
+                            contentDescription = null,
+                            tint = OnboardingTheme.textPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+                Spacer(Modifier.height(16.dp))
                 OnboardingPrimaryCta(
                     text = stringResource(R.string.onboarding_p2_cta),
                     onClick = onContinue,

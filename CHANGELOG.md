@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [2.0.0] - 2026-05-23
+
+### Changed
+
+- **Onboarding page 2 — download buttons:** replaced the raw URL text with two properly styled outlined buttons ("Download for Windows" / "Download for macOS") matching the existing onboarding design system. Each button uses a platform icon (`DesktopWindows` / `Laptop`) and opens the [DeckBridgeAgent releases page](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) in the browser. The "Share download link" button was removed to reduce clutter — the per-platform buttons are the primary download action.
+
 ## [1.9.0] - 2026-05-23
 
 ### Fixed
