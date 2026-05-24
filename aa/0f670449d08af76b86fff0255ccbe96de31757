@@ -1,0 +1,17 @@
+.claude/commands/deploy-windows.md
+  ai_agent 1-17
+.claude/commands/deploy-mac.md
+  ai_agent 1-17
+.claude/commands/status-agent.md
+  ai_agent 1-17
+.claude/commands/release-agent.md
+  ai_agent 1-23
+.claude/commands/deploy-agent.md
+  ai_agent 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.1",
+  "base_commit_sha": "aa0f670449d08af76b86fff0255ccbe96de31757",
+  "prompts": {}
+}
