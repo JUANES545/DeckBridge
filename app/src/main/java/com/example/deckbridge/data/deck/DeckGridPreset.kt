@@ -9,7 +9,7 @@ import com.example.deckbridge.domain.model.DeckButtonIntent
 
 /**
  * **Preset** (factory default): not persisted until first save. Used to seed DataStore and tests.
- * Order: 1 Jamón, 2 Search, 3 Paste, 4 Show desktop, 5 Undo, 6 Redo, 7 Mute, 8 Enter, 9 Screenshot.
+ * Order: 1 Jamón, 2 Search, 3 Paste, 4 Show desktop, 5 PrevTrack, 6 NextTrack, 7 Mute, 8 PlayPause, 9 Screenshot.
  */
 object DeckGridPreset {
 
@@ -56,20 +56,20 @@ object DeckGridPreset {
             iconToken = "show_desktop",
         ),
         SlotDef(
-            id = "btn_undo",
-            labelRes = R.string.deck_action_undo,
-            subtitleRes = R.string.deck_subtitle_undo,
-            intent = DeckButtonIntent.KeyboardChord.Undo,
-            kind = DeckGridActionKind.COMBO,
-            iconToken = "undo",
+            id = "btn_prev_track",
+            labelRes = R.string.deck_action_prev_track,
+            subtitleRes = R.string.deck_subtitle_prev_track,
+            intent = DeckButtonIntent.SystemMedia.PreviousTrack,
+            kind = DeckGridActionKind.MEDIA,
+            iconToken = "previous_track",
         ),
         SlotDef(
-            id = "btn_redo",
-            labelRes = R.string.deck_action_redo,
-            subtitleRes = R.string.deck_subtitle_redo,
-            intent = DeckButtonIntent.KeyboardChord.Redo,
-            kind = DeckGridActionKind.COMBO,
-            iconToken = "redo",
+            id = "btn_next_track",
+            labelRes = R.string.deck_action_next_track,
+            subtitleRes = R.string.deck_subtitle_next_track,
+            intent = DeckButtonIntent.SystemMedia.NextTrack,
+            kind = DeckGridActionKind.MEDIA,
+            iconToken = "next_track",
         ),
         SlotDef(
             id = "btn_mute",
@@ -80,12 +80,12 @@ object DeckGridPreset {
             iconToken = "volume_mute",
         ),
         SlotDef(
-            id = "btn_enter",
-            labelRes = R.string.deck_action_enter,
-            subtitleRes = R.string.deck_subtitle_enter,
-            intent = DeckButtonIntent.SingleKey.Enter,
-            kind = DeckGridActionKind.KEY,
-            iconToken = "keyboard_enter",
+            id = "btn_play_pause",
+            labelRes = R.string.deck_action_play_pause,
+            subtitleRes = R.string.deck_subtitle_play_pause,
+            intent = DeckButtonIntent.SystemMedia.PlayPause,
+            kind = DeckGridActionKind.MEDIA,
+            iconToken = "play_pause",
         ),
         SlotDef(
             id = "btn_snip",
