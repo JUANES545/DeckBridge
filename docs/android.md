@@ -8,7 +8,9 @@ Use JDK 17, Android SDK Platform 36.1 and the checked-in Gradle wrapper. The `:a
 
 On Windows, use `.\gradlew.bat` instead of `./gradlew`. The debug APK is in `app/build/outputs/apk/debug/`. [Android CI](../.github/workflows/android.yml) runs the JVM suite (`testDebugUnitTest`), debug lint and the debug build. Hardware calibration, camera pairing and desktop actions require physical devices.
 
-For release signing, follow [`keystore.properties.example`](../keystore.properties.example). Keep `keystore.properties` and `keystore/` out of Git. Debug builds do not need release credentials.
+On pushes, CI also builds `:app:assembleRelease` and stores the `unsigned-release` artifact for signing. Never distribute the unsigned APK. Use the original release key and verify the signer against the previous release before publishing.
+
+For release signing with Gradle, follow [`keystore.properties.example`](../keystore.properties.example). Keep `keystore.properties` and `keystore/` out of Git. Debug builds do not need release credentials.
 
 ## Action delivery
 

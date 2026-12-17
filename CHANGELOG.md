@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [2.0.1] - 2026-12-17
+
+### Fixed
+
+- Pause LAN actions again after a failed retry and finish updating the connection status when a computer comes back online.
+- Preserve special characters in pairing codes on older Android versions.
+- Distinguish gamepads from keyboards and close Bluetooth connections when the keep-awake feature stops.
+- Complete Spanish translations for calibration, page navigation, connection status and background controls.
+
+### Changed
+
+- Use the new DeckBridge icon on the launcher, startup screen and background notification.
+- Keep action payloads out of LAN request logs.
+
 ## [2.0.0] - 2026-05-23
 
 ### Changed
