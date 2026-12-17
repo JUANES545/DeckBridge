@@ -54,7 +54,11 @@ import kotlin.math.roundToInt
 @Composable
 internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) {
     val state by repository.appState.collectAsStateWithLifecycle()
-    val initial = state.studioDeck ?: return
+    val initial = state.studioDeck
+    if (initial == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        return
+    }
     val editor = remember { StudioEditor(initial) }
     val deck by editor.draft.collectAsStateWithLifecycle()
     val context = LocalContext.current

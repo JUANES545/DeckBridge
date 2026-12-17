@@ -83,7 +83,8 @@ class DeckPackageTest {
                 val action = PlatformActionResolver.resolve(intent, platform)
                 val json = JSONObject(requireNotNull(LanActionJsonFactory.actionJsonOrNull(action)))
                 assertEquals("combo", json.getString("type"))
-                assertEquals(listOf(modifier) + suffix, json.getJSONArray("keys").toList())
+                val keys = json.getJSONArray("keys")
+                assertEquals(listOf(modifier) + suffix, List(keys.length()) { keys.getString(it) })
             }
         }
         val obs = deck.template("OBS", mapOf("preview" to "Preview")) { it }
