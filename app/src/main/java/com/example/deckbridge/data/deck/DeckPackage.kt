@@ -132,10 +132,16 @@ object DeckPackage {
 
     fun validateSteps(steps: List<DeckStep>) {
         require(steps.size in 1..8 && steps.all { it.waitMs in 0..5000 } && steps.sumOf { it.waitMs } <= 15000)
-        steps.forEach {
-            when (DeckGridIntentCodec.intentFromId(it.intentId, emptyMap())) {
-                is DeckButtonIntent.KeyboardChord, is DeckButtonIntent.SystemMedia, is DeckButtonIntent.SingleKey -> Unit
-                else -> error("Unsupported sequence action")
+        steps.forEach { step ->
+            require(listOfNotNull(step.appId, step.hotkeyId, step.volume).size == if (step.external) 1 else 0)
+            when (step.intentId) {
+                "studio.app_launch" -> require(id.matches(step.appId.orEmpty()))
+                "studio.obs_hotkey" -> require(id.matches(step.hotkeyId.orEmpty()))
+                "studio.volume_set" -> require(step.volume in 0..100)
+                else -> when (DeckGridIntentCodec.intentFromId(step.intentId, emptyMap())) {
+                    is DeckButtonIntent.KeyboardChord, is DeckButtonIntent.SystemMedia, is DeckButtonIntent.SingleKey -> Unit
+                    else -> error("Unsupported sequence action")
+                }
             }
         }
     }
@@ -153,7 +159,9 @@ fun DeckGridLayoutPersisted.resizeGrid(width: Int, height: Int): DeckGridLayoutP
 
 fun DeckGridLayoutPersisted.swapButtons(from: Int, to: Int): DeckGridLayoutPersisted {
     val cells = sortedButtons().toMutableList()
-    cells[from] = cells[to].copy(sortIndex = from).also { cells[to] = cells[from].copy(sortIndex = to) }
+    val moved = cells[from]
+    cells[from] = cells[to].copy(sortIndex = from)
+    cells[to] = moved.copy(sortIndex = to)
     return copy(buttons = cells)
 }
 

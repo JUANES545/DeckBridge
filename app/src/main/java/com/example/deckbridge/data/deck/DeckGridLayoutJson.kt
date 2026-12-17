@@ -179,7 +179,10 @@ object DeckGridLayoutJson {
             if (b.gestures.isNotEmpty()) put("gestures", JSONObject().apply {
                 b.gestures.forEach { (gesture, steps) ->
                     put(gesture, JSONArray().apply {
-                        steps.forEach { put(JSONObject().put(KEY_INTENT_ID, it.intentId).put("waitMs", it.waitMs)) }
+                        steps.forEach {
+                            put(JSONObject().put(KEY_INTENT_ID, it.intentId).put("waitMs", it.waitMs)
+                                .put("app_id", it.appId).put("id", it.hotkeyId).put("volume", it.volume))
+                        }
                     })
                 }
             })
@@ -237,7 +240,9 @@ object DeckGridLayoutJson {
                     val steps = gestures.getJSONArray(key)
                     List(steps.length()) { i ->
                         val step = steps.getJSONObject(i)
-                        DeckStep(step.getString(KEY_INTENT_ID), step.optInt("waitMs"))
+                        DeckStep(step.getString(KEY_INTENT_ID), step.optInt("waitMs"),
+                            appId = step.opt("app_id") as? String, hotkeyId = step.opt("id") as? String,
+                            volume = step.opt("volume") as? Int)
                     }
                 }
             }.orEmpty(),

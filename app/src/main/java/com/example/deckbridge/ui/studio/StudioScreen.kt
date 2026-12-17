@@ -197,7 +197,9 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 }
                 OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
                     label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                StudioBindings(cell) { changed -> editor.button(index) { changed } }
+                StudioBindings(cell, state.studioConnection, deck == editor.original, repository.studio::authorize) { changed ->
+                    editor.button(index) { changed }
+                }
             }
             if (!preview && tab == 1) {
                 StudioStyleControls(editor, deck, index) { chooseImage(true) }

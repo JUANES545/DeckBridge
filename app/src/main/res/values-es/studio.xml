@@ -1,4 +1,12 @@
 <resources>
+    <string name="studio_muted">Silenciado</string>
+    <string name="studio_audible">Con sonido</string>
+    <string name="studio_playing">En reproducción</string>
+    <string name="studio_paused">En pausa</string>
+    <string name="studio_stopped">Detenido</string>
+    <string name="studio_grant_hint">Los pasos externos están desactivados. Guarda, vuelve a este gesto y autoriza los pasos indicados para este equipo. Cambiar de equipo o reiniciar anula el permiso.</string>
+    <string name="studio_enable">Autorizar estos pasos en %1$s</string>
+    <string name="studio_revoke">Revocar permiso en %1$s</string>
     <string name="studio_preview_hint">Vista previa sin acciones. Pulsa Editar para hacer cambios o Guardar para aplicarlos.</string>
     <string name="studio_empty">Tecla vacía %1$d</string>
     <string name="studio_hosts">Equipos</string>

@@ -42,6 +42,7 @@ data class StudioConnection(
     val receipt: Receipt = Receipt.NONE,
     val error: String? = null,
     val bindings: Map<String, String> = emptyMap(),
+    val grants: Set<SequenceGrant> = emptySet(),
 )
 
 private class StudioVault(context: Context) {
@@ -189,6 +190,21 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
         refresh()
     }
 
+    fun authorize(grant: SequenceGrant, enabled: Boolean) {
+        mutable.update { current ->
+            require(current.selected == grant.host)
+            if (enabled) {
+                val status = requireNotNull(current.status)
+                require(grant.steps.all(status::allows))
+            }
+            current.copy(grants = if (enabled) current.grants + grant else current.grants - grant)
+        }
+    }
+
+    fun revokeSequences() {
+        mutable.update { it.copy(grants = emptySet()) }
+    }
+
     private fun refresh() {
         poll?.cancel()
         val target = session ?: return
@@ -238,6 +254,11 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
         val receipt = try {
             val status = requireNotNull(mutable.value.status)
             require(action.getString("type") in status.capabilities)
+            when (action.getString("type")) {
+                "app_launch" -> require(action.getString("app_id") in status.apps)
+                "obs_hotkey" -> require(action.getString("id") in status.obs)
+                "volume_set" -> require(action.getInt("volume") in 0..100)
+            }
             if (platform != null) require((platform == HostPlatform.MAC) == (status.agentOs == "darwin"))
             target.api.action(target.token, action)
             Receipt.CONFIRMED

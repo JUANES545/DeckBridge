@@ -21,4 +21,12 @@ data class DeckGridButtonPersisted(
     val gestures: Map<String, List<DeckStep>> = emptyMap(),
 )
 
-data class DeckStep(val intentId: String, val waitMs: Int = 0)
+data class DeckStep(
+    val intentId: String,
+    val waitMs: Int = 0,
+    val appId: String? = null,
+    val hotkeyId: String? = null,
+    val volume: Int? = null,
+) {
+    val external get() = intentId.startsWith("studio.")
+}

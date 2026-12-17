@@ -188,7 +188,7 @@ fun HomeScreen(
     val pageSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
-    val showBanner = state.studioConnection.selected == null && !bannerDismissed &&
+    val showBanner = state.studioConnection.route == com.example.deckbridge.studio.StudioRoute.STANDARD && !bannerDismissed &&
         state.hostDeliveryChannel == HostDeliveryChannel.LAN && (
             state.lanServerHost.isBlank() ||
             !state.lanTrustOk ||
@@ -288,6 +288,7 @@ fun HomeScreen(
                                     padSlots = pagePadSlots,
                                     grid = state.studioDeck?.pages?.pages?.getOrNull(page),
                                     style = style,
+                                    status = state.studioConnection.status,
                                     onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.deliveryPlatform,
@@ -416,6 +417,7 @@ fun HomeScreen(
                                     padSlots = pagePadSlots,
                                     grid = state.studioDeck?.pages?.pages?.getOrNull(page),
                                     style = style,
+                                    status = state.studioConnection.status,
                                     onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.deliveryPlatform,

@@ -72,6 +72,8 @@ import com.example.deckbridge.data.deck.DeckPackage
 import com.example.deckbridge.data.preferences.profileLibrary
 import com.example.deckbridge.studio.StudioHosts
 import com.example.deckbridge.studio.StudioRoute
+import com.example.deckbridge.studio.runDeckSequence
+import com.example.deckbridge.studio.externalAction
 import kotlinx.coroutines.flow.collectLatest
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
@@ -1893,18 +1895,20 @@ class DeckBridgeRepositoryImpl(
                 if (steps == null) {
                     actionDispatcher.dispatch(resolved).getOrThrow()
                 } else {
-                    DeckPackage.validateSteps(steps)
-                    for (step in steps) {
-                        delay(step.waitMs.toLong())
+                    runDeckSequence(steps, button.id, gesture, { studio.connection.value }, {
                         val live = _appState.value
-                        check(live.studioDeck == snapshot.studioDeck && live.deliveryPlatform == snapshot.deliveryPlatform &&
+                        live.studioDeck == snapshot.studioDeck && live.deliveryPlatform == snapshot.deliveryPlatform &&
                             live.studioConnection.route == snapshot.studioConnection.route &&
                             live.studioConnection.selected == snapshot.studioConnection.selected &&
                             studio.connection.value.selected == snapshot.studioConnection.selected &&
                             live.lanServerHost == snapshot.lanServerHost && live.lanServerPort == snapshot.lanServerPort &&
-                            live.hostDeliveryChannel == snapshot.hostDeliveryChannel)
-                        val intent = requireNotNull(DeckGridIntentCodec.intentFromId(step.intentId, emptyMap()))
-                        actionDispatcher.dispatch(PlatformActionResolver.resolve(intent, snapshot.deliveryPlatform)).getOrThrow()
+                            live.hostDeliveryChannel == snapshot.hostDeliveryChannel && dashboardVisible.value
+                    }) { step ->
+                        if (step.external) studio.send(step.externalAction()).getOrThrow()
+                        else {
+                            val intent = requireNotNull(DeckGridIntentCodec.intentFromId(step.intentId, emptyMap()))
+                            actionDispatcher.dispatch(PlatformActionResolver.resolve(intent, snapshot.deliveryPlatform)).getOrThrow()
+                        }
                     }
                 }
             }
@@ -2180,6 +2184,7 @@ class DeckBridgeRepositoryImpl(
             check(DeckGridLayoutJson.decodeMultiPage(raw, res) == original) { "Deck changed" }
             val validated = DeckPackage.run { decodeForAndroid(encode(edited)) }
             dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(validated), raw, restore)
+            studio.revokeSequences()
             applyMultiPageSurfaceToAppState(validated)
         }
     }

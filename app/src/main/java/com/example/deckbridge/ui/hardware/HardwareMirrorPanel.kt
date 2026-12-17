@@ -31,6 +31,8 @@ import com.example.deckbridge.domain.deck.DeckTheme
 import com.example.deckbridge.ui.studio.StudioIcon
 import com.example.deckbridge.ui.studio.studioTile
 import com.example.deckbridge.data.deck.StudioImage
+import com.example.deckbridge.studio.StudioStatus
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -173,6 +175,7 @@ fun HardwareMirrorPanel(
     /** Long press on the dial opens the knob editor (index 0..2). Normal drag still rotates. */
     onMirrorKnobLongPress: ((Int) -> Unit)? = null,
     grid: DeckGridLayoutPersisted? = null,
+    status: StudioStatus? = null,
     style: DeckStyle = DeckStyle(),
     onGesture: ((String, String) -> Unit)? = null,
 ) {
@@ -221,12 +224,23 @@ fun HardwareMirrorPanel(
                         val slot = slots[idx]
                         val cell = grid?.buttons?.getOrNull(idx)
                         val gestures = cell?.gestures.orEmpty()
+                        val statusLabel = when (cell?.intentId) {
+                            "deck.intent.media.vol_up", "deck.intent.media.vol_down" -> status?.volume?.let { "$it%" }
+                            "deck.intent.media.mute" -> status?.muted?.let { stringResource(if (it) R.string.studio_muted else R.string.studio_audible) }
+                            "deck.intent.media.play_pause" -> status?.playback?.let { stringResource(when (it) {
+                                "playing" -> R.string.studio_playing
+                                "paused" -> R.string.studio_paused
+                                else -> R.string.studio_stopped
+                            }) }
+                            else -> null
+                        }
                         PadKeyTile(
                             slot = slot,
                             padId = if (idx < 9) HardwareControlId.PadKey(idx / 3, idx % 3) else null,
                             tileIndex = idx,
                             style = style,
                             tint = cell?.color,
+                            liveLabel = statusLabel.takeIf { "tap" !in gestures },
                             compact = columns >= 4 || rows >= 5,
                             empty = cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
                                 cell.gestures.isEmpty() && cell.label.isBlank(),
@@ -262,9 +276,15 @@ fun HardwareMirrorPanel(
 
     @Composable
     fun KnobAt(index: Int) {
+        val knob = deckKnobs.knobAt(index)
+        val volume = status?.volume?.takeIf {
+            knob?.rotateCcw?.intentId == "deck.intent.media.vol_down" &&
+                knob.rotateCw.intentId == "deck.intent.media.vol_up"
+        }
         KnobVisual(
             index = index,
             label = knobDisplayLabel(deckKnobs, index),
+            volume = volume,
             roleHint = knobDisplayRoleHint(deckKnobs, index),
             accumulatedRotationDeg = knobMirrorRotation.degreesFor(index),
             activeHighlight = activeHighlight,
@@ -635,6 +655,7 @@ private fun knobRoleHint(index: Int): String = when (index) {
 @Composable
 private fun KnobVisual(
     index: Int,
+    volume: Int?,
     label: String,
     roleHint: String,
     accumulatedRotationDeg: Float,
@@ -782,6 +803,10 @@ private fun KnobVisual(
                 val r = size.minDimension / 2f - stroke * 0.5f
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val pointerBase = -90f + displayedRotation
+                if (volume != null) drawArc(
+                    color = Color(0xFF5EEAD4), startAngle = 135f, sweepAngle = 270f * volume / 100f,
+                    useCenter = false, style = Stroke(width = stroke),
+                )
                 val rimAlpha = if (isRotate) 0.55f else 0.38f
                 drawArc(
                     color = rimArcColor.copy(alpha = rimAlpha),
@@ -862,7 +887,7 @@ private fun KnobVisual(
             }
         }
         Text(
-            text = label,
+            text = if (volume == null) label else "$label $volume%",
             style = if (primary && tokens.useDistinctPrimaryKnob) {
                 MaterialTheme.typography.labelMedium
             } else {
@@ -908,6 +933,7 @@ private fun PadKeyTile(
     tint: String? = null,
     compact: Boolean = false,
     empty: Boolean = false,
+    liveLabel: String? = null,
     tokens: MirrorLayoutTokens,
     modifier: Modifier = Modifier,
 ) {
@@ -966,6 +992,7 @@ private fun PadKeyTile(
             .scale(scale)
             .then(if (delayed != null) Modifier.deferredTouchTarget(delayed) else Modifier)
             .semantics {
+                if (liveLabel != null) stateDescription = liveLabel
                 if (empty) contentDescription = emptyLabel
                 else if (compact) contentDescription = listOf(slot.title, slot.shortcutHint).filter { it.isNotBlank() }.joinToString(", ")
             }
@@ -1079,8 +1106,8 @@ private fun PadKeyTile(
                         MaterialTheme.colorScheme.onSurface
                     },
                 )
-                if (!compact && slot.shortcutHint.isNotBlank()) Text(
-                    text = slot.shortcutHint,
+                if (liveLabel != null || (!compact && slot.shortcutHint.isNotBlank())) Text(
+                    text = liveLabel ?: slot.shortcutHint,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

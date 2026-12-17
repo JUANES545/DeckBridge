@@ -20,6 +20,9 @@ import com.example.deckbridge.data.deck.*
 import com.example.deckbridge.domain.deck.*
 import com.example.deckbridge.ui.deck.deckGridSlotGlyph
 import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.studio.StudioConnection
+import com.example.deckbridge.studio.SequenceGrant
+import com.example.deckbridge.studio.allows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -115,7 +118,13 @@ internal fun StudioStyleControls(editor: StudioEditor, deck: DeckMultiPageSurfac
 }
 
 @Composable
-internal fun StudioBindings(cell: DeckGridButtonPersisted, update: (DeckGridButtonPersisted) -> Unit) {
+internal fun StudioBindings(
+    cell: DeckGridButtonPersisted,
+    connection: StudioConnection,
+    saved: Boolean,
+    authorize: (SequenceGrant, Boolean) -> Unit,
+    update: (DeckGridButtonPersisted) -> Unit,
+) {
     var gesture by remember(cell.id) { mutableStateOf("tap") }
     var waiting by remember(cell.id) { mutableIntStateOf(0) }
     var sequence by remember(cell.id) { mutableStateOf("tap" in cell.gestures) }
@@ -135,16 +144,56 @@ internal fun StudioBindings(cell: DeckGridButtonPersisted, update: (DeckGridButt
         }
     }
     if (sequence) {
+        val status = connection.status
+        val host = connection.selected
+        val canAppend = steps.size < 8 && steps.sumOf { it.waitMs } + waiting <= 15000
         Text(stringResource(R.string.studio_sequence_hint))
         steps.forEachIndexed { i, step ->
-            val title = studioActions.first { it.intentId == step.intentId }
-            Text("${i + 1}. ${step.waitMs} ms → ${stringResource(title.labelRes)}")
+            val title = when (step.intentId) {
+                "studio.app_launch" -> "${stringResource(R.string.studio_apps)}: ${status?.apps?.get(step.appId) ?: step.appId}"
+                "studio.obs_hotkey" -> "OBS: ${status?.obs?.get(step.hotkeyId) ?: step.hotkeyId}"
+                "studio.volume_set" -> "${stringResource(R.string.studio_volume)}: ${step.volume}%"
+                else -> stringResource(studioActions.first { it.intentId == step.intentId }.labelRes)
+            }
+            Text("${i + 1}. ${step.waitMs} ms → $title")
+        }
+        if (steps.any { it.external }) {
+            val grant = host?.let { SequenceGrant(it, cell.id, gesture, steps) }
+            val approved = grant != null && grant in connection.grants
+            Text(stringResource(R.string.studio_grant_hint), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(
+                enabled = saved && grant != null && (approved || (status != null && steps.all(status::allows))),
+                onClick = touchClick { if (grant != null) authorize(grant, !approved) },
+            ) {
+                Text(stringResource(if (approved) R.string.studio_revoke else R.string.studio_enable, host?.address ?: "—"))
+            }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0, 250, 500, 1000, 2000, 5000).forEach { ms ->
                 FilterChip(waiting == ms, touchClick { waiting = ms }, label = { Text("$ms ms") })
             }
             if (steps.isNotEmpty()) StudioButton(R.string.studio_remove_step) { replace(steps.dropLast(1)) }
+        }
+        if (status != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if ("app_launch" in status.capabilities) status.apps.forEach { (id, name) ->
+                    OutlinedButton(enabled = canAppend, onClick = touchClick {
+                        replace(steps + DeckStep("studio.app_launch", waiting, appId = id))
+                    }) { Text("+ $name") }
+                }
+                if ("obs_hotkey" in status.capabilities) status.obs.forEach { (id, name) ->
+                    OutlinedButton(enabled = canAppend, onClick = touchClick {
+                        replace(steps + DeckStep("studio.obs_hotkey", waiting, hotkeyId = id))
+                    }) { Text("+ OBS · $name") }
+                }
+            }
+            if ("volume_set" in status.capabilities) {
+                var volume by remember(cell.id) { mutableFloatStateOf((status.volume ?: 50).toFloat()) }
+                Slider(volume, { volume = it }, valueRange = 0f..100f, steps = 99)
+                OutlinedButton(enabled = canAppend, onClick = touchClick {
+                    replace(steps + DeckStep("studio.volume_set", waiting, volume = volume.toInt()))
+                }) { Text("+ ${stringResource(R.string.studio_volume)} ${volume.toInt()}%") }
+            }
         }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -159,7 +208,8 @@ internal fun StudioBindings(cell: DeckGridButtonPersisted, update: (DeckGridButt
                             in DeckGridEditorCatalog.keyOptions -> DeckGridActionKind.KEY
                             else -> DeckGridActionKind.COMBO
                         }
-                        update(cell.copy(kind = kind, intentId = opt.intentId, payload = emptyMap(), subtitle = ""))
+                        update(cell.copy(kind = kind, intentId = opt.intentId, payload = emptyMap(), subtitle = "",
+                            gestures = cell.gestures - "tap"))
                     }
                 },
                 label = { Text(stringResource(opt.labelRes)) },

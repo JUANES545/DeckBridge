@@ -1,4 +1,12 @@
 <resources>
+    <string name="studio_muted">Muted</string>
+    <string name="studio_audible">Sound on</string>
+    <string name="studio_playing">Playing</string>
+    <string name="studio_paused">Paused</string>
+    <string name="studio_stopped">Stopped</string>
+    <string name="studio_grant_hint">External steps are off by default. Save, reopen this gesture and approve the listed steps for this host. Switching hosts or restarting clears approval.</string>
+    <string name="studio_enable">Allow these steps on %1$s</string>
+    <string name="studio_revoke">Revoke approval for %1$s</string>
     <string name="studio_preview_hint">Preview only. Choose Edit to change the layout, or Save to apply it.</string>
     <string name="studio_empty">Empty pad %1$d</string>
     <string name="studio_hosts">Hosts</string>
