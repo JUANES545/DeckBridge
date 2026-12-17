@@ -45,6 +45,27 @@ class ButtonFeedbackTest {
     }
 
     @Test
+    fun delayedSingleTapUsesOneLocalReleaseButNotACancelledOrExpiredTouch() {
+        val tile = ButtonTouch()
+        tile.begin(true)
+        tile.releaseForDoubleTap(100, 400)
+        assertTrue(tile.activateDeferred(true, 410))
+        assertFalse(tile.activateDeferred(true, 411))
+        tile.begin(true)
+        tile.end()
+        assertFalse(tile.activateDeferred(true, 450))
+        tile.begin(true)
+        tile.releaseForDoubleTap(500, 400)
+        assertFalse(tile.activateDeferred(true, 901))
+        tile.begin(true)
+        tile.releaseForDoubleTap(1000, 400)
+        tile.begin(true)
+        assertTrue(tile.activateDeferred(true, 1100))
+        tile.releaseForDoubleTap(1101, 400)
+        assertFalse(tile.activateDeferred(true, 1400))
+    }
+
+    @Test
     fun modalPulsesBeforeDismissalAndDoesNotShareTheOpeningTouch() {
         val activity = ButtonTouch()
         val sheet = ButtonTouch()

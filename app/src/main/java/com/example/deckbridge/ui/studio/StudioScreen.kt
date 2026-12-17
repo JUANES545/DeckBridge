@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -130,10 +132,19 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
         topBar = {
             TopAppBar(
                 title = { Text("Studio") },
-                navigationIcon = { TextButton(onClick = touchClick { leave() }) { Text("‹", fontSize = 30.sp) } },
+                navigationIcon = {
+                    val back = stringResource(R.string.settings_back)
+                    IconButton(modifier = Modifier.semantics { contentDescription = back }, onClick = touchClick { leave() }) {
+                        Text("‹", fontSize = 30.sp)
+                    }
+                },
                 actions = {
-                    TextButton(enabled = editor.canUndo && !busy, onClick = touchClick(editor::undo)) { Text("↶", fontSize = 24.sp) }
-                    TextButton(enabled = editor.canRedo && !busy, onClick = touchClick(editor::redo)) { Text("↷", fontSize = 24.sp) }
+                    val undo = stringResource(R.string.deck_action_undo)
+                    val redo = stringResource(R.string.deck_action_redo)
+                    IconButton(onClick = touchClick(editor::undo),
+                        modifier = Modifier.semantics { contentDescription = undo }, enabled = editor.canUndo && !busy) { Text("↶", fontSize = 24.sp) }
+                    IconButton(onClick = touchClick(editor::redo),
+                        modifier = Modifier.semantics { contentDescription = redo }, enabled = editor.canRedo && !busy) { Text("↷", fontSize = 24.sp) }
                     Button(enabled = !busy && deck != editor.original, onClick = touchClick {
                         runTask {
                             repository.saveStudioDeck(editor.original, deck, restore = true)
@@ -153,14 +164,15 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(R.string.studio_edit, R.string.studio_style, R.string.studio_profiles, R.string.studio_hosts).forEachIndexed { i, label ->
-                    FilterChip(tab == i, touchClick { tab = i }, label = { Text(stringResource(label)) })
+                    FilterChip(tab == i, touchClick { tab = i; if (i < 2) preview = false }, label = { Text(stringResource(label)) })
                 }
             }
             if (tab == 3) {
                 StudioHostsPanel(repository.studio, profiles.keys) { candidate = it }
             }
             if (tab < 2) {
-                Text(stringResource(R.string.studio_edit_hint), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(if (preview) R.string.studio_preview_hint else R.string.studio_edit_hint),
+                    style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     deck.pages.pages.forEachIndexed { i, grid ->
                         FilterChip(deck.pages.activePageIndex == i, touchClick {
@@ -168,7 +180,9 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                             editor.edit(deck.copy(pages = deck.pages.copy(activePageIndex = i)))
                         }, label = { Text(grid.name ?: stringResource(R.string.deck_page_number, i + 1)) })
                     }
-                    FilterChip(preview, touchClick { preview = !preview }, label = { Text(stringResource(R.string.studio_preview)) })
+                    if (preview) Button(onClick = touchClick { preview = false; tab = 0 }) {
+                        Text(stringResource(R.string.studio_edit))
+                    } else StudioButton(R.string.studio_preview) { preview = true }
                 }
                 EditGrid(page, deck.style, index, preview, { selected = it }) { from, to ->
                     editor.grid { it.swapButtons(from, to) }
@@ -262,7 +276,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 ModalButtonTouches {
                     TextButton(onClick = touchClick {
                         if (discard) onBack() else {
-                            editor.restore(requireNotNull(candidate))
+                            editor.edit(requireNotNull(candidate))
                             candidate = null
                             selected = 0
                             preview = true

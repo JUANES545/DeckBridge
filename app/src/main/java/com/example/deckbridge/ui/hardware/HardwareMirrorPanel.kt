@@ -4,6 +4,13 @@ package com.example.deckbridge.ui.hardware
 
 import android.content.res.Configuration
 import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.ui.ButtonTouch
+import com.example.deckbridge.ui.deferredTouchTarget
+import com.example.deckbridge.ui.deferredClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -220,6 +227,9 @@ fun HardwareMirrorPanel(
                             tileIndex = idx,
                             style = style,
                             tint = cell?.color,
+                            compact = columns >= 4 || rows >= 5,
+                            empty = cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
+                                cell.gestures.isEmpty() && cell.label.isBlank(),
                             onDoubleTap = if ("double" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
                                 { onGesture(slot.deckButtonId, "double") }
                             } else null,
@@ -251,36 +261,32 @@ fun HardwareMirrorPanel(
     }
 
     @Composable
-    fun KnobColumn(
-        modifier: Modifier = Modifier,
-        verticalArrangement: Arrangement.Vertical,
-    ) {
-        Column(
-            modifier = modifier,
-            verticalArrangement = verticalArrangement,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            repeat(3) { index ->
-                KnobVisual(
-                    index = index,
-                    label = knobDisplayLabel(deckKnobs, index),
-                    roleHint = knobDisplayRoleHint(deckKnobs, index),
-                    accumulatedRotationDeg = knobMirrorRotation.degreesFor(index),
-                    activeHighlight = activeHighlight,
-                    showRoleHint = showKnobRoleHints,
-                    tokens = tokens,
-                    onMirrorDragRotate = if (onMirrorKnobTouchRotate != null) {
-                        { cw -> onMirrorKnobTouchRotate(index, cw) }
-                    } else {
-                        null
-                    },
-                    onMirrorKnobLongPress = if (onMirrorKnobLongPress != null) {
-                        { onMirrorKnobLongPress(index) }
-                    } else {
-                        null
-                    },
-                )
-            }
+    fun KnobAt(index: Int) {
+        KnobVisual(
+            index = index,
+            label = knobDisplayLabel(deckKnobs, index),
+            roleHint = knobDisplayRoleHint(deckKnobs, index),
+            accumulatedRotationDeg = knobMirrorRotation.degreesFor(index),
+            activeHighlight = activeHighlight,
+            showRoleHint = showKnobRoleHints,
+            tokens = tokens,
+            onMirrorDragRotate = if (onMirrorKnobTouchRotate != null) {
+                { cw -> onMirrorKnobTouchRotate(index, cw) }
+            } else {
+                null
+            },
+            onMirrorKnobLongPress = if (onMirrorKnobLongPress != null) {
+                { onMirrorKnobLongPress(index) }
+            } else {
+                null
+            },
+        )
+    }
+
+    @Composable
+    fun KnobColumn(modifier: Modifier = Modifier, verticalArrangement: Arrangement.Vertical) {
+        Column(modifier, verticalArrangement = verticalArrangement, horizontalAlignment = Alignment.CenterHorizontally) {
+            repeat(3) { KnobAt(it) }
         }
     }
 
@@ -295,6 +301,25 @@ fun HardwareMirrorPanel(
                     .fillMaxWidth()
                     .fillMaxHeight(),
             ) {
+                if (!landscape && columns >= 4) {
+                    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically) {
+                            repeat(3) { index ->
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { KnobAt(index) }
+                            }
+                        }
+                        Spacer(Modifier.height(tokens.knobPadRowGap))
+                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            val cellWidth = (maxWidth - tokens.padCellGap * (columns - 1)) / columns
+                            val cellHeight = (maxHeight - tokens.padCellGap * (rows - 1)) / rows
+                            Box(Modifier.verticalScroll(rememberScrollState())) {
+                                PadGridCells { _, _ -> Modifier.size(cellWidth, cellHeight.coerceIn(64.dp, 172.dp)) }
+                            }
+                        }
+                    }
+                    return@BoxWithConstraints
+                }
                 val width = ((maxWidth - knobTrackWidth - tokens.knobPadRowGap - tokens.padCellGap * (columns - 1)) / columns).coerceAtLeast(1.dp)
                 val height = ((maxHeight - tokens.padCellGap * (rows - 1)) / rows).coerceAtLeast(1.dp)
                 Row(
@@ -308,8 +333,10 @@ fun HardwareMirrorPanel(
                         modifier = Modifier.width(knobTrackWidth),
                         verticalArrangement = Arrangement.spacedBy(tokens.knobColumnInterItemSpacing),
                     )
-                    PadGridCells { _, _ ->
-                        Modifier.size(width.coerceAtMost(if (landscape) 236.dp else 180.dp), height.coerceAtMost(172.dp))
+                    Box(Modifier.verticalScroll(rememberScrollState())) {
+                        PadGridCells { _, _ ->
+                            Modifier.size(width.coerceAtMost(if (landscape) 236.dp else 180.dp), height.coerceIn(56.dp, 172.dp))
+                        }
                     }
                 }
             }
@@ -879,11 +906,15 @@ private fun PadKeyTile(
     onDoubleTap: (() -> Unit)? = null,
     style: DeckStyle = DeckStyle(),
     tint: String? = null,
+    compact: Boolean = false,
+    empty: Boolean = false,
     tokens: MirrorLayoutTokens,
     modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val delayed = if (onDoubleTap != null) remember(slot.deckButtonId) { ButtonTouch() } else null
+    val emptyLabel = stringResource(R.string.studio_empty, tileIndex + 1)
     val hardwareOn = padId != null && activeHighlight?.control == padId
     val deckOn = deckActiveId != null && deckActiveId == slot.deckButtonId && slot.deckButtonId.isNotBlank()
     val isOn = hardwareOn || deckOn || pressed
@@ -933,15 +964,20 @@ private fun PadKeyTile(
     Box(
         modifier = modifier
             .scale(scale)
+            .then(if (delayed != null) Modifier.deferredTouchTarget(delayed) else Modifier)
+            .semantics {
+                if (empty) contentDescription = emptyLabel
+                else if (compact) contentDescription = listOf(slot.title, slot.shortcutHint).filter { it.isNotBlank() }.joinToString(", ")
+            }
             .then(
                 when {
                     onDeckTapped != null && (onDeckLongPress != null || onDoubleTap != null) -> {
                         Modifier.combinedClickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true),
-                            onClick = touchClick(onDeckTapped),
-                            onLongClick = onDeckLongPress?.let { touchClick(it) },
-                            onDoubleClick = onDoubleTap?.let { touchClick(it) },
+                            onClick = if (delayed != null) deferredClick(delayed, onDeckTapped) else touchClick(onDeckTapped),
+                            onLongClick = onDeckLongPress?.let { if (delayed != null) deferredClick(delayed, it) else touchClick(it) },
+                            onDoubleClick = if (delayed != null && onDoubleTap != null) deferredClick(delayed, onDoubleTap) else null,
                         )
                     }
                     onDeckTapped != null -> {
@@ -991,7 +1027,9 @@ private fun PadKeyTile(
                     vertical = tokens.padPaddingV,
                 ),
         ) {
-            Column(
+            if (empty) {
+                Text("+", modifier = Modifier.align(Alignment.Center), color = Color.White.copy(alpha = .6f), fontSize = 20.sp)
+            } else Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(tokens.padColumnGap),
             ) {
@@ -1041,8 +1079,8 @@ private fun PadKeyTile(
                         MaterialTheme.colorScheme.onSurface
                     },
                 )
-                Text(
-                    text = slot.shortcutHint.ifBlank { " " },
+                if (!compact && slot.shortcutHint.isNotBlank()) Text(
+                    text = slot.shortcutHint,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

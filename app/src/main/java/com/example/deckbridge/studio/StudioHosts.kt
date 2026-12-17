@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
@@ -178,7 +177,11 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
                     throw e
                 } catch (e: Exception) {
                     if (target !== session) return@launch
-                    mutable.update { it.copy(status = null, error = if (e is StudioHttpError) "HTTP ${e.code}" else e.javaClass.simpleName) }
+                    mutable.update { it.copy(status = null, error = when (e) {
+                        is StudioHttpError -> "HTTP ${e.code}"
+                        is javax.net.ssl.SSLException -> "TLS"
+                        else -> "Studio"
+                    }) }
                     if (e is StudioHttpError && e.code == 401) return@launch
                     delay(pause)
                     pause = (pause * 2).coerceAtMost(30000L)

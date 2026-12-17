@@ -105,7 +105,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    state.error?.let { Text("$error · $it", color = MaterialTheme.colorScheme.error) }
     Text(stringResource(R.string.studio_tls_hint))
     state.hosts.forEach { host ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

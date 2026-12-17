@@ -13,16 +13,32 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
+import android.os.SystemClock
+import androidx.compose.ui.platform.LocalViewConfiguration
 
 internal class ButtonTouch {
     private var eligible = false
+    private var pendingUntil = -1L
 
     fun begin(touch: Boolean) {
+        pendingUntil = -1L
         eligible = touch
     }
 
     fun end() {
         eligible = false
+        pendingUntil = -1L
+    }
+
+    fun releaseForDoubleTap(now: Long, timeout: Long) {
+        if (eligible) pendingUntil = now + timeout
+        eligible = false
+    }
+
+    fun activateDeferred(enabled: Boolean, now: Long): Boolean {
+        val pulse = enabled && (eligible || now <= pendingUntil)
+        end()
+        return pulse
     }
 
     fun activate(enabled: Boolean): Boolean {
@@ -34,6 +50,45 @@ internal class ButtonTouch {
     fun click(enabled: Boolean, pulse: () -> Unit, onClick: () -> Unit) {
         if (activate(enabled)) pulse()
         onClick()
+    }
+}
+
+// combinedClickable delays its single-click decision until after the original up event.
+@Composable
+internal fun Modifier.deferredTouchTarget(touch: ButtonTouch): Modifier {
+    val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    return pointerInput(touch, timeout) {
+        try {
+            awaitEachGesture {
+                val down = awaitFirstDown(false, PointerEventPass.Initial)
+                touch.begin(down.type == PointerType.Touch)
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Final)
+                    val change = event.changes.singleOrNull()
+                    if (change == null || change.id != down.id ||
+                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                    ) {
+                        touch.end()
+                        break
+                    }
+                    if (!change.pressed) {
+                        if (change.isConsumed) touch.releaseForDoubleTap(SystemClock.uptimeMillis(), timeout + 100)
+                        else touch.end()
+                        break
+                    }
+                }
+            }
+        } finally { touch.end() }
+    }
+}
+
+@Composable
+internal fun deferredClick(touch: ButtonTouch, action: () -> Unit): () -> Unit {
+    val enabled = LocalFeedbackEnabled.current
+    val pulse = LocalButtonPulse.current
+    return {
+        if (touch.activateDeferred(enabled(), SystemClock.uptimeMillis())) pulse()
+        action()
     }
 }
 

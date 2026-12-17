@@ -18,8 +18,6 @@ class StudioEditor(val original: DeckMultiPageSurface) {
     private var clipboard: DeckGridButtonPersisted? = null
     val canUndo get() = past.isNotEmpty()
     val canRedo get() = future.isNotEmpty()
-    var restored = false
-        private set
 
     fun edit(next: DeckMultiPageSurface) {
         if (next == mutable.value) return
@@ -27,11 +25,6 @@ class StudioEditor(val original: DeckMultiPageSurface) {
         past.addLast(mutable.value)
         future.clear()
         mutable.value = next
-    }
-
-    fun restore(profile: DeckMultiPageSurface) {
-        restored = true
-        edit(profile)
     }
 
     fun undo() {
