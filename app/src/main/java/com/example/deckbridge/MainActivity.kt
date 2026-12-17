@@ -33,6 +33,10 @@ import com.example.deckbridge.ui.onboarding.OnboardingFlow
 import com.example.deckbridge.logging.SessionFileLog
 import com.example.deckbridge.ui.splash.BrandedSplashScreen
 import com.example.deckbridge.ui.theme.DeckBridgeTheme
+import com.example.deckbridge.ui.ButtonFeedback
+import com.example.deckbridge.ui.trackButtonTouches
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
@@ -53,18 +57,19 @@ class MainActivity : ComponentActivity() {
             DeckBridgeTheme {
                 val repo = appRepository()
                 val onboardingGate by repo.onboardingComplete.collectAsStateWithLifecycle(initialValue = null)
-                // Show splash until data is ready, but at least SPLASH_MIN_MS so the
-                // animation has time to render. As soon as both conditions are met
-                // (min time elapsed AND onboardingGate is not null) we fade out.
+                val feedback by remember(repo) {
+                    repo.appState.map { it.buttonFeedback }.distinctUntilChanged()
+                }.collectAsStateWithLifecycle(initialValue = repo.appState.value.buttonFeedback)
                 var minElapsed by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     delay(700)
                     minElapsed = true
                 }
                 val showSplash = !minElapsed || onboardingGate == null
+                ButtonFeedback(feedback) {
                 Crossfade(
                     targetState = showSplash,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().trackButtonTouches(),
                     animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
                     label = "deckbridge_splash",
                 ) { splash ->
@@ -89,6 +94,7 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize(),
                                     startDestination = DeckBridgeDestinations.HOME,
                                 )
+                            }
                             }
                         }
                     }

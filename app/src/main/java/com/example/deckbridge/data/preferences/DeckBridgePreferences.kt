@@ -311,6 +311,13 @@ suspend fun DataStore<Preferences>.writeAnimatedBackgroundTheme(theme: AnimatedB
 }
 
 private val KEY_KEEP_KEYBOARD_AWAKE = booleanPreferencesKey("keep_keyboard_awake")
+private val KEY_BUTTON_FEEDBACK = booleanPreferencesKey("button_feedback")
+
+fun DataStore<Preferences>.buttonFeedback() = data.map { it[KEY_BUTTON_FEEDBACK] ?: false }
+
+suspend fun DataStore<Preferences>.writeButtonFeedback(enabled: Boolean) {
+    edit { it[KEY_BUTTON_FEEDBACK] = enabled }
+}
 
 suspend fun DataStore<Preferences>.readKeepKeyboardAwake(): Boolean {
     return data.map { it[KEY_KEEP_KEYBOARD_AWAKE] }.first() ?: false

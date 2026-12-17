@@ -35,7 +35,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -79,8 +79,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.ui.trackButtonTouches
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -143,7 +143,6 @@ fun HomeScreen(
     // false = last change came from swipe gesture → use slide
     var lastPageChangeProgrammatic by remember { mutableStateOf(false) }
     var swipeDirection by remember { mutableStateOf(1) } // +1 → next, -1 → prev
-    val haptic = LocalHapticFeedback.current
 
     // Programmatic page change (knob, PAGE_NAV, dot tap, page add/delete) → crossfade.
     LaunchedEffect(state.activeDeckPageIndex) {
@@ -154,9 +153,8 @@ fun HomeScreen(
         }
     }
 
-    // Persist swipe-driven changes to the repository + haptic tick on every page settle.
+    // Programmatic page changes and swipes are not button activations.
     LaunchedEffect(displayedPage) {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (displayedPage != state.activeDeckPageIndex) {
             onSetActivePage(displayedPage)
         }
@@ -515,6 +513,7 @@ private fun PageManagementSheet(
     }
 
     ModalBottomSheet(
+        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
@@ -532,13 +531,13 @@ private fun PageManagementSheet(
         // This lets the sheet scroll naturally in landscape without nested-scroll conflicts.
         LazyColumn(
             state = lazyListState,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().imePadding(),
         ) {
             // ── Header ───────────────────────────────────────────────────────
             item(key = "header") {
                 Column(Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Pages",
+                        text = stringResource(R.string.deck_pages),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White.copy(alpha = 0.90f),
@@ -618,7 +617,7 @@ private fun PageManagementSheet(
                                         Box(Modifier.padding(bottom = 3.dp)) {
                                             if (editingNameText.isEmpty()) {
                                                 Text(
-                                                    text = "Name this page…",
+                                                    text = stringResource(R.string.deck_name_page),
                                                     style = MaterialTheme.typography.bodyLarge,
                                                     color = Color.White.copy(alpha = 0.25f),
                                                 )
@@ -639,39 +638,39 @@ private fun PageManagementSheet(
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .pointerInput(pageIdx) {
-                                        detectTapGestures(onTap = {
-                                            editingNameText = pageNames.getOrNull(pageIdx) ?: ""
-                                            editingPageIdx = pageIdx
-                                        })
-                                    },
+                                    .heightIn(min = 48.dp)
+                                    .clickable(role = Role.Button, onClick = touchClick {
+                                        editingNameText = pageNames.getOrNull(pageIdx) ?: ""
+                                        editingPageIdx = pageIdx
+                                    }),
+                                verticalArrangement = Arrangement.Center,
                             ) {
                                 Text(
-                                    text = displayName ?: "Page ${pageIdx + 1}",
+                                    text = displayName ?: stringResource(R.string.deck_page_number, pageIdx + 1),
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                                     color = Color.White.copy(alpha = if (isActive) 0.90f else 0.60f),
                                 )
                                 if (displayName != null) {
                                     Text(
-                                        text = "Page ${pageIdx + 1}",
+                                        text = stringResource(R.string.deck_page_number, pageIdx + 1),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = Color.White.copy(alpha = 0.30f),
                                     )
                                 } else {
                                     Text(
-                                        text = "Tap to name",
+                                        text = stringResource(R.string.deck_name_page),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.22f),
+                                        color = Color.White.copy(alpha = 0.70f),
                                     )
                                 }
                             }
                         }
                         if (pageCount > 1) {
-                            IconButton(
-                                onClick = {},
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .draggableHandle(
                                         onDragStopped = {
                                             val newOrder = pageItems.toList()
@@ -682,7 +681,7 @@ private fun PageManagementSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = "Reorder page",
+                                    contentDescription = stringResource(R.string.deck_reorder_page),
                                     tint = Color.White.copy(alpha = 0.35f),
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -712,21 +711,21 @@ private fun PageManagementSheet(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "Audio Outputs",
+                                text = stringResource(R.string.deck_audio_outputs),
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isAudioActive) FontWeight.SemiBold else FontWeight.Normal,
                                 color = Color.White.copy(alpha = if (isAudioActive) 0.90f else 0.60f),
                             )
                             Text(
-                                text = "Mac audio devices · managed automatically",
+                                text = stringResource(R.string.deck_audio_outputs_hint),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.30f),
                             )
                         }
-                        IconButton(onClick = onDeleteAudioPage, modifier = Modifier.size(44.dp)) {
+                        IconButton(onClick = touchClick(onDeleteAudioPage), modifier = Modifier.size(48.dp)) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Remove Audio Outputs page",
+                                contentDescription = stringResource(R.string.deck_remove_audio),
                                 tint = Color(0xFFFF6B5A).copy(alpha = 0.70f),
                                 modifier = Modifier.size(18.dp),
                             )
@@ -742,29 +741,30 @@ private fun PageManagementSheet(
                     Spacer(Modifier.height(4.dp))
                     SheetActionRow(
                         icon = Icons.Outlined.Add,
-                        label = "Add page",
-                        subtitle = if (canAdd) "Page ${userPageCount + 1} of ${com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES} max"
-                                   else "Maximum ${com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES} pages reached",
+                        label = stringResource(R.string.deck_add_page),
+                        subtitle = stringResource(R.string.deck_page_count, userPageCount, com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES),
                         enabled = canAdd,
                         onClick = onAddPage,
                     )
                     SheetActionRow(
                         icon = Icons.Outlined.ContentCopy,
-                        label = "Duplicate this page",
-                        subtitle = if (canAdd && currentPage != audioPageIndex) "Copy inserted after current page"
-                                   else if (currentPage == audioPageIndex) "Can't duplicate the audio page"
-                                   else "Maximum ${com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES} pages reached",
+                        label = stringResource(R.string.deck_duplicate_page),
+                        subtitle = stringResource(when {
+                            currentPage == audioPageIndex -> R.string.deck_audio_no_duplicate
+                            canAdd -> R.string.deck_duplicate_hint
+                            else -> R.string.deck_limit
+                        }),
                         enabled = canAdd && currentPage != audioPageIndex,
                         onClick = onDuplicatePage,
                     )
                     SheetActionRow(
                         icon = Icons.Outlined.Delete,
-                        label = "Delete this page",
-                        subtitle = when {
-                            currentPage == audioPageIndex -> "Use × button on the Audio Outputs row"
-                            canDelete -> "Current page will be removed"
-                            else -> "Can't delete the only page"
-                        },
+                        label = stringResource(R.string.deck_delete_page),
+                        subtitle = stringResource(when {
+                            currentPage == audioPageIndex -> R.string.deck_remove_audio_hint
+                            canDelete -> R.string.deck_delete_hint
+                            else -> R.string.deck_last_page
+                        }),
                         enabled = canDelete,
                         isDestructive = true,
                         onClick = onDeletePage,
@@ -800,7 +800,7 @@ private fun SheetActionRow(
                 interactionSource = interaction,
                 indication = ripple(bounded = true),
                 enabled = enabled,
-                onClick = onClick,
+                onClick = touchClick(onClick),
             )
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -903,7 +903,7 @@ private fun NoConnectionBanner(
             )
         }
         TextButton(
-            onClick = onGoToConnect,
+            onClick = touchClick(onGoToConnect),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
         ) {
             Text(
@@ -914,7 +914,7 @@ private fun NoConnectionBanner(
             )
         }
         IconButton(
-            onClick = onDismiss,
+            onClick = touchClick(onDismiss),
             modifier = Modifier.size(36.dp),
         ) {
             Icon(
@@ -1039,7 +1039,7 @@ private fun PlatformSegment(
             .clickable(
                 interactionSource = interaction,
                 indication = ripple(bounded = true),
-                onClick = onClick,
+                onClick = touchClick(onClick),
             )
             .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 0.dp),
         verticalAlignment = Alignment.CenterVertically,

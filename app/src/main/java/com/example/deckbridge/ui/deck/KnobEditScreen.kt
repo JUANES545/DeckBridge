@@ -2,6 +2,13 @@
 
 package com.example.deckbridge.ui.deck
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import com.example.deckbridge.ui.touchClick
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,7 +82,7 @@ fun KnobEditScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.knob_edit_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = touchClick(onBack)) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.grid_edit_cancel),
@@ -108,6 +115,8 @@ fun KnobEditScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -161,7 +170,7 @@ fun KnobEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(
-                    onClick = {
+                    onClick = touchClick {
                         viewModel.resetToDefault { r ->
                             scope.launch {
                                 if (r.isSuccess) {
@@ -186,13 +195,13 @@ fun KnobEditScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(
-                    onClick = onBack,
+                    onClick = touchClick(onBack),
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.grid_edit_cancel))
                 }
                 Button(
-                    onClick = {
+                    onClick = touchClick {
                         viewModel.save { r ->
                             scope.launch {
                                 if (r.isSuccess) {
@@ -382,12 +391,14 @@ private fun KindChoiceSectionKnob(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .selectable(selectedKind == kind, role = Role.RadioButton, onClick = touchClick { onSelectKind(kind) })
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(
                 selected = selectedKind == kind,
-                onClick = { onSelectKind(kind) },
+                onClick = null,
             )
             Text(
                 text = knobEditKindLabel(kind),
@@ -426,12 +437,14 @@ private fun IntentChoiceSectionKnob(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .selectable(selectedIntentId == opt.intentId, role = Role.RadioButton, onClick = touchClick { onSelect(opt.intentId) })
                 .padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(
                 selected = selectedIntentId == opt.intentId,
-                onClick = { onSelect(opt.intentId) },
+                onClick = null,
             )
             Text(
                 text = stringResource(opt.labelRes),

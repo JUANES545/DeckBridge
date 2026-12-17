@@ -68,6 +68,7 @@ data class AppState(
     val macSlot: PlatformSlotState = PlatformSlotState(channel = HostDeliveryChannel.MAC_BRIDGE),
     /** When true the repository maintains a GATT keep-alive ping to prevent the BT keyboard from sleeping. */
     val keepKeyboardAwake: Boolean = false,
+    val buttonFeedback: Boolean = false,
     /**
      * When true a synthetic "Audio Outputs" page is appended as the last entry in [deckPages].
      * Set to false permanently when the user removes it via the page manager.

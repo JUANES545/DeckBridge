@@ -1,5 +1,7 @@
 package com.example.deckbridge.ui.home
 
+import com.example.deckbridge.ui.touchClick
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -189,7 +191,7 @@ private fun LandscapePlatformOrb(
     }
     Box {
         IconButton(
-            onClick = onClick,
+            onClick = touchClick(onClick),
             modifier = Modifier
                 .size(44.dp)
                 .clip(shape)
@@ -216,7 +218,7 @@ private fun ChromeIconButton(
 ) {
     val shape = CircleShape
     IconButton(
-        onClick = onClick,
+        onClick = touchClick(onClick),
         modifier = Modifier
             .size(44.dp)
             .clip(shape)
@@ -294,7 +296,7 @@ private fun ConnectionStatusPill(
         .clickable(
             interactionSource = interaction,
             indication = ripple(bounded = true),
-            onClick = onGoToConnect,
+            onClick = touchClick(onGoToConnect),
         )
         .semantics { contentDescription = a11yLabel }
 

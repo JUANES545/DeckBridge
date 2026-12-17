@@ -1,5 +1,8 @@
 package com.example.deckbridge.ui.connect
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.example.deckbridge.ui.touchClick
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -173,7 +176,8 @@ fun QrScanScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OnboardingTheme.background),
+            .background(OnboardingTheme.background)
+            .safeDrawingPadding(),
     ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -184,7 +188,7 @@ fun QrScanScreen(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = touchClick(onBack)) {
                 Icon(
                     Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.connect_back),

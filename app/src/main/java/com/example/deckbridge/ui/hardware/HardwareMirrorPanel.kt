@@ -3,7 +3,7 @@
 package com.example.deckbridge.ui.hardware
 
 import android.content.res.Configuration
-import android.view.HapticFeedbackConstants
+import com.example.deckbridge.ui.touchClick
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -58,7 +58,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -696,7 +695,6 @@ private fun KnobVisual(
 
     val dragStepPx = with(LocalDensity.current) { 40.dp.toPx() }
     val rotateStepCallback = rememberUpdatedState(onMirrorDragRotate)
-    val view = LocalView.current
     val longPressInteraction = remember(index) { MutableInteractionSource() }
 
     Column(
@@ -736,10 +734,7 @@ private fun KnobVisual(
                             indication = null,
                             onClick = {},
                             onLongClickLabel = stringResource(R.string.knob_edit_title),
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onMirrorKnobLongPress()
-                            },
+                            onLongClick = touchClick(onMirrorKnobLongPress),
                         )
                     } else {
                         Modifier
@@ -925,7 +920,6 @@ private fun PadKeyTile(
         null
     }
     val interaction = remember { MutableInteractionSource() }
-    val view = LocalView.current
 
     Box(
         modifier = modifier
@@ -936,24 +930,15 @@ private fun PadKeyTile(
                         Modifier.combinedClickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true),
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                onDeckTapped()
-                            },
-                            onLongClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                                onDeckLongPress()
-                            },
+                            onClick = touchClick(onDeckTapped),
+                            onLongClick = touchClick(onDeckLongPress),
                         )
                     }
                     onDeckTapped != null -> {
                         Modifier.clickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true),
-                            onClick = {
-                                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                onDeckTapped()
-                            },
+                            onClick = touchClick(onDeckTapped),
                         )
                     }
                     else -> Modifier

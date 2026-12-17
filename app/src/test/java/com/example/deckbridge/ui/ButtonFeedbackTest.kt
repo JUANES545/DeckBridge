@@ -1,0 +1,60 @@
+package com.example.deckbridge.ui
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.example.deckbridge.data.preferences.buttonFeedback
+import com.example.deckbridge.data.preferences.writeButtonFeedback
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class ButtonFeedbackTest {
+    @get:Rule val files = TemporaryFolder()
+
+    @Test
+    fun aTouchCanActivateOnceAndRapidTapsRemainIndependent() {
+        val touch = ButtonTouch()
+        repeat(9) {
+            touch.begin(true)
+            assertTrue(touch.activate(true))
+            assertFalse(touch.activate(true))
+            touch.end()
+        }
+    }
+
+    @Test
+    fun noPulseAfterCancellationOrWithoutAnEnabledTouch() {
+        val touch = ButtonTouch()
+        assertFalse(touch.activate(true))
+        touch.begin(true)
+        touch.end()
+        assertFalse(touch.activate(true))
+        touch.begin(false)
+        assertFalse(touch.activate(true))
+        touch.begin(true)
+        assertFalse(touch.activate(false))
+        assertFalse(touch.activate(true))
+    }
+
+    @Test
+    fun feedbackIsOptInAndSurvivesReopeningTheStore() = runBlocking {
+        val file = files.root.resolve("deck.preferences_pb")
+        for (expected in listOf(false, true, false)) {
+            val job = Job()
+            try {
+                val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO + job)) { file }
+                assertTrue(store.buttonFeedback().first() == expected)
+                store.writeButtonFeedback(!expected)
+            } finally {
+                job.cancelAndJoin()
+            }
+        }
+    }
+}

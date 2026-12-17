@@ -1,5 +1,7 @@
 package com.example.deckbridge.ui.calibration
 
+import com.example.deckbridge.ui.touchClick
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,7 +86,7 @@ fun CalibrationScreen(
                     )
                 },
                 navigationIcon = {
-                    TextButton(onClick = onNavigateBack) {
+                    TextButton(onClick = touchClick(onNavigateBack)) {
                         Text(stringResource(R.string.calibration_back))
                     }
                 },
@@ -119,7 +121,7 @@ fun CalibrationScreen(
             }
             Spacer(modifier = Modifier.height(16.dp))
             OutlinedButton(
-                onClick = onNavigateBack,
+                onClick = touchClick(onNavigateBack),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.calibration_exit))
@@ -217,7 +219,7 @@ private fun CalibrationActiveContent(
     // ── Skip press (only on KnobPress step) ───────────────────────────────────
     if (session.step is CalibrationStepModel.KnobPress) {
         OutlinedButton(
-            onClick = { onSkipKnobPress() },
+            onClick = touchClick { onSkipKnobPress() },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.calibration_skip_press_button))

@@ -29,7 +29,13 @@ Use separate pages for different tasks. You can keep a Windows computer and a Ma
 
 **Computer missing from discovery?** Check that the agent is running and the network allows devices to reach one another. Guest Wi-Fi often isolates clients. Try the QR code if the network blocks broadcasts.
 
-**Pair by address:** Open Settings, enter the computer name or IP and port under Windows PC or Mac (LAN), save the address and test the connection. A successful health check only confirms that the agent responds. Open **Link another computer**, wait for the scan to finish and select the saved computer. The app also checks saved addresses over HTTP, even when no UDP reply arrives. Approve the pairing code on the computer.
+**Pair by address:** Open Settings, expand Windows PC or Mac (LAN), enter the computer name or IP and port, save the address and test the connection. A successful health check only confirms that the agent responds. Open **Pair a computer**, wait for the scan to finish and select the saved computer. The app also checks saved addresses over HTTP, even when no UDP reply arrives. Approve the pairing code on the computer.
+
+## Touch and keyboard controls
+
+Turn on **Settings → Button vibration** for a short pulse when you tap a button. Android touch feedback must also be enabled. Swipes and hardware shortcuts do not trigger the pulse.
+
+Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awake or change automatic host detection. **Diagnostics & logs** shows saved mappings and recent input.
 
 **Pads stopped responding?** Check the active computer in Settings and refresh its connection. If the computer changed networks, run discovery again. If the agent no longer recognizes your phone, pair it again.
 

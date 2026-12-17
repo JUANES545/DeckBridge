@@ -1,5 +1,8 @@
 package com.example.deckbridge.ui.onboarding
 
+import androidx.compose.foundation.layout.safeDrawing
+import com.example.deckbridge.ui.touchClick
+
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -16,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
@@ -84,7 +86,7 @@ fun OnboardingFlow(
         modifier = modifier
             .fillMaxSize()
             .background(OnboardingTheme.background)
-            .windowInsetsPadding(WindowInsets.systemBars),
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Row(
             modifier = Modifier
@@ -92,7 +94,7 @@ fun OnboardingFlow(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
-            TextButton(onClick = onFinished) {
+            TextButton(onClick = touchClick(onFinished)) {
                 Text(
                     text = stringResource(R.string.onboarding_skip),
                     color = OnboardingTheme.textSecondary,
@@ -629,7 +631,7 @@ private fun OnboardingPageConnect(
                         )
                         HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
                         TextButton(
-                            onClick = onAddComputer,
+                            onClick = touchClick(onAddComputer),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(Icons.Default.QrCode2, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(20.dp))
@@ -739,7 +741,7 @@ private fun OnboardingPageConnect(
                     )
                     HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
                     TextButton(
-                        onClick = onAddComputer,
+                        onClick = touchClick(onAddComputer),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(Icons.Default.QrCode2, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(22.dp))

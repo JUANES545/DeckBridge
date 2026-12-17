@@ -2,6 +2,10 @@
 
 package com.example.deckbridge.ui.connect
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.ui.trackButtonTouches
+
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -121,7 +125,8 @@ fun PcConnectionHomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OnboardingTheme.background),
+            .background(OnboardingTheme.background)
+            .safeDrawingPadding(),
     ) {
         Column(
             modifier = Modifier
@@ -133,7 +138,7 @@ fun PcConnectionHomeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = touchClick(onBack)) {
                     Icon(
                         Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.connect_back),
@@ -141,7 +146,7 @@ fun PcConnectionHomeScreen(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { viewModel.refreshAgentList() }) {
+                IconButton(onClick = touchClick { viewModel.refreshAgentList() }) {
                     Icon(
                         Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.connect_rescan),
@@ -211,7 +216,7 @@ fun PcConnectionHomeScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     TextButton(
-                        onClick = onOpenQr,
+                        onClick = touchClick(onOpenQr),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
@@ -339,7 +344,7 @@ fun PcConnectionHomeScreen(
                                         if (blocked) {
                                             Modifier
                                         } else {
-                                            Modifier.clickable { viewModel.selectDiscoveredAgent(agent) }
+                                            Modifier.clickable(onClick = touchClick { viewModel.selectDiscoveredAgent(agent) })
                                         },
                                     )
                                     .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -397,7 +402,7 @@ fun PcConnectionHomeScreen(
                     }
                     HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
                     TextButton(
-                        onClick = onOpenQr,
+                        onClick = touchClick(onOpenQr),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Icon(
@@ -626,6 +631,7 @@ private fun PairingWaitDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         shape = FlowDialogShape,
         containerColor = OnboardingTheme.card,
@@ -642,7 +648,7 @@ private fun PairingWaitDialog(
             )
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (state.userErrorRes != null) {
                     Text(
                         text = stringResource(state.userErrorRes),
@@ -683,7 +689,7 @@ private fun PairingWaitDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = touchClick(onDismiss)) {
                 Text(
                     stringResource(R.string.connect_pairing_cancel),
                     color = OnboardingTheme.accent,
@@ -698,6 +704,7 @@ private fun ReconnectSlowDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
+        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         shape = FlowDialogShape,
         containerColor = OnboardingTheme.card,
@@ -717,7 +724,7 @@ private fun ReconnectSlowDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = touchClick(onDismiss)) {
                 Text(stringResource(R.string.connect_reconnect_cancel), color = OnboardingTheme.accent)
             }
         },

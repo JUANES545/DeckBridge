@@ -2,6 +2,10 @@
 
 package com.example.deckbridge.ui.connect
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.deckbridge.ui.trackButtonTouches
+
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +31,7 @@ fun ConnectHelpBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
+        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = OnboardingTheme.card,
@@ -36,6 +41,7 @@ fun ConnectHelpBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 12.dp)
                 .padding(bottom = 28.dp),
         ) {

@@ -53,22 +53,6 @@ class MainViewModel(
         repository.setHostAutoDetect(enabled)
     }
 
-    fun setHostDeliveryChannel(channel: HostDeliveryChannel) {
-        repository.setHostDeliveryChannel(channel)
-    }
-
-    fun applyLanEndpoint(host: String, port: Int) {
-        repository.setLanEndpoint(host, port)
-    }
-
-    fun testLanHealth() {
-        repository.testLanHealth()
-    }
-
-    fun forgetTrustedLanHostLink() {
-        repository.forgetTrustedLanHostLink()
-    }
-
     fun applyLanEndpointForPlatform(platform: HostPlatform, host: String, port: Int) {
         repository.setLanEndpointForPlatform(platform, host, port)
     }

@@ -3,7 +3,28 @@ package com.example.deckbridge.ui.settings
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.deckbridge.ui.touchClick
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,8 +36,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,7 +43,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Card
@@ -35,7 +53,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -82,10 +99,7 @@ fun SettingsScreen(
     onOpenAddAnotherHost: () -> Unit,
     onRefreshKeyboards: () -> Unit,
     onHostAutoDetectChanged: (Boolean) -> Unit,
-    onHostDeliveryChannelChanged: (HostDeliveryChannel) -> Unit = {},
-    onApplyLanEndpoint: (String, Int) -> Unit = { _, _ -> },
-    onTestLanHealth: () -> Unit = {},
-    onForgetLanLink: () -> Unit = {},
+    onButtonFeedbackChanged: (Boolean) -> Unit,
     onApplyWindowsEndpoint: (String, Int) -> Unit = { _, _ -> },
     onTestWindowsHealth: () -> Unit = {},
     onForgetWindowsLink: () -> Unit = {},
@@ -110,7 +124,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
+                    IconButton(onClick = touchClick(onNavigateBack)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.settings_back),
@@ -120,81 +134,119 @@ fun SettingsScreen(
             )
         },
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+                .imePadding()
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // ── Connect to PC ────────────────────────────────────────────────
-            AddAnotherHostSettingsCard(onClick = onOpenAddAnotherHost)
-
-            // ── Background service (required for deck to work) ───────────────
-            SectionLabel(stringResource(R.string.settings_section_background))
-            AccessibilityServiceCard(onOpenAccessibilitySettings = onOpenAccessibilitySettings)
-
-            // ── Appearance ───────────────────────────────────────────────────
-            SectionLabel(stringResource(R.string.settings_section_animated_background))
-            AnimatedBackgroundPreferenceCard(
-                selectedMode = state.animatedBackgroundMode,
-                selectedTheme = state.animatedBackgroundTheme,
-                onSelectMode = onAnimatedBackgroundModeChanged,
-                onSelectTheme = onAnimatedBackgroundThemeChanged,
-            )
-
-            // ── Hardware calibration ─────────────────────────────────────────
-            SectionLabel(stringResource(R.string.settings_calibration_wizard_section))
-            Text(
-                text = stringResource(R.string.settings_calibration_wizard_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = onOpenHardwareCalibration,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(),
+            val columns = settingsColumns(maxWidth.value, LocalDensity.current.fontScale)
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(columns),
+                modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(stringResource(R.string.settings_calibration_wizard_button))
+                item("pair") { AddAnotherHostSettingsCard(onClick = onOpenAddAnotherHost) }
+                item("touch") {
+                    ElevatedInfoCard {
+                        SettingsSwitch(
+                            stringResource(R.string.settings_button_feedback), state.buttonFeedback,
+                            onButtonFeedbackChanged, stringResource(R.string.settings_button_feedback_hint),
+                            previewFeedback = !state.buttonFeedback,
+                        )
+                    }
+                }
+                item("windows") {
+                    SettingsSection(stringResource(R.string.settings_section_windows_pc), slotSummary(state.windowsSlot)) {
+                        SlotCard(state.windowsSlot, false, onApplyWindowsEndpoint, onTestWindowsHealth, onForgetWindowsLink, {})
+                    }
+                }
+                item("mac") {
+                    SettingsSection(stringResource(R.string.settings_section_mac), slotSummary(state.macSlot)) {
+                        SlotCard(state.macSlot, true, onApplyMacEndpoint, onTestMacHealth, onForgetMacLink, onSetMacSlotChannel)
+                    }
+                }
+                item("keyboard") {
+                    SettingsSection(
+                        stringResource(R.string.settings_section_keyboard_host),
+                        keyboardStatusLabel(state.physicalKeyboard.state),
+                    ) {
+                        KeyboardHostCompactCard(state)
+                        OutlinedButton(onClick = touchClick(onOpenHardwareCalibration), modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.settings_calibration_wizard_button))
+                        }
+                        KeepKeyboardAwakeCard(state.keepKeyboardAwake, onKeepKeyboardAwakeChanged)
+                        HostAutoDetectCard(state, onHostAutoDetectChanged)
+                    }
+                }
+                item("accessibility") {
+                    val context = LocalContext.current
+                    var active by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+                    LifecycleResumeEffect(context) {
+                        active = isAccessibilityServiceEnabled(context)
+                        onPauseOrDispose { }
+                    }
+                    SettingsSection(
+                        stringResource(R.string.settings_accessibility_title),
+                        stringResource(if (active) R.string.settings_accessibility_status_on else R.string.settings_accessibility_status_off),
+                    ) {
+                        AccessibilityServiceCard(onOpenAccessibilitySettings)
+                    }
+                }
+                item("background") {
+                    SettingsSection(stringResource(R.string.settings_section_animated_background), backgroundLabel(state.animatedBackgroundMode)) {
+                        AnimatedBackgroundPreferenceCard(
+                            state.animatedBackgroundMode, state.animatedBackgroundTheme,
+                            onAnimatedBackgroundModeChanged, onAnimatedBackgroundThemeChanged,
+                        )
+                    }
+                }
+                item("diagnostics") {
+                    SettingsSection(stringResource(R.string.settings_diagnostics)) {
+                        SectionLabel(stringResource(R.string.settings_calibration_map))
+                        CalibrationMapCard(state.hardwareCalibration)
+                        SectionLabel(stringResource(R.string.settings_activations_recent))
+                        DeckActivationsCompactCard(state.recentDeckActivations.take(SETTINGS_ACTIVATIONS_VISIBLE))
+                        RawTailCard(state.rawInputDiagnostics)
+                    }
+                }
             }
+        }
+    }
+}
 
-            // ── Keyboard & host ──────────────────────────────────────────────
-            SectionLabel(stringResource(R.string.settings_section_keyboard_host))
-            KeyboardHostCompactCard(state = state)
+internal fun settingsColumns(widthDp: Float, fontScale: Float): Int =
+    if (widthDp >= 44f + 2 * 320f * fontScale.coerceAtLeast(1f)) 2 else 1
 
-            SectionLabel(stringResource(R.string.settings_section_keep_keyboard))
-            KeepKeyboardAwakeCard(
-                keepAwake = state.keepKeyboardAwake,
-                onChanged = onKeepKeyboardAwakeChanged,
-            )
-
-            // ── PC connections ───────────────────────────────────────────────
-            SectionLabel(stringResource(R.string.settings_section_windows_pc))
-            SlotCard(
-                slot = state.windowsSlot,
-                showChannelSelector = false,
-                onApply = onApplyWindowsEndpoint,
-                onTest = onTestWindowsHealth,
-                onForget = onForgetWindowsLink,
-                onSetChannel = {},
-            )
-
-            SectionLabel(stringResource(R.string.settings_section_mac))
-            SlotCard(
-                slot = state.macSlot,
-                showChannelSelector = true,
-                onApply = onApplyMacEndpoint,
-                onTest = onTestMacHealth,
-                onForget = onForgetMacLink,
-                onSetChannel = onSetMacSlotChannel,
-                bridgeServerLocalIp = state.macSlot.macBridgeServerLocalIp,
-            )
-
-            // ── Advanced (collapsible) ───────────────────────────────────────
-            AdvancedSection(state = state, onHostAutoDetectChanged = onHostAutoDetectChanged)
-
-            Spacer(modifier = Modifier.height(24.dp))
+@Composable
+private fun SettingsSection(title: String, summary: String? = null, content: @Composable () -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val holder = rememberSaveableStateHolder()
+    val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                .semantics { heading(); stateDescription = description }
+                .clickable(role = Role.Button, onClick = touchClick { expanded = !expanded })
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (summary != null) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
+        }
+        if (expanded) {
+            HorizontalDivider()
+            holder.SaveableStateProvider("content") {
+                Column(Modifier.fillMaxWidth(), content = { content() })
+            }
         }
     }
 }
@@ -204,11 +256,11 @@ private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .heightIn(min = 72.dp)
+            .clickable(role = Role.Button, onClick = touchClick(onClick)),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
@@ -231,13 +283,6 @@ private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.settings_add_another_host_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.alpha(0.88f),
-                )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -256,28 +301,9 @@ private fun AnimatedBackgroundPreferenceCard(
     onSelectTheme: (AnimatedBackgroundTheme) -> Unit,
 ) {
     ElevatedInfoCard {
-        // — When to activate —
-        Text(
-            text = stringResource(R.string.settings_animated_bg_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        AnimatedBackgroundRadioRow(
-            label = stringResource(R.string.settings_animated_bg_always),
-            chosen = selectedMode == AnimatedBackgroundMode.ALWAYS,
-            onClick = { onSelectMode(AnimatedBackgroundMode.ALWAYS) },
-        )
-        AnimatedBackgroundRadioRow(
-            label = stringResource(R.string.settings_animated_bg_charging),
-            chosen = selectedMode == AnimatedBackgroundMode.WHEN_CHARGING,
-            onClick = { onSelectMode(AnimatedBackgroundMode.WHEN_CHARGING) },
-        )
-        AnimatedBackgroundRadioRow(
-            label = stringResource(R.string.settings_animated_bg_off),
-            chosen = selectedMode == AnimatedBackgroundMode.OFF,
-            onClick = { onSelectMode(AnimatedBackgroundMode.OFF) },
-        )
+        AnimatedBackgroundMode.entries.forEach { mode ->
+            ChoiceRow(backgroundLabel(mode), selectedMode == mode) { onSelectMode(mode) }
+        }
 
         // — Theme picker (only shown when animation is enabled) —
         if (selectedMode != AnimatedBackgroundMode.OFF) {
@@ -299,6 +325,16 @@ private fun AnimatedBackgroundPreferenceCard(
 }
 
 @Composable
+private fun backgroundLabel(mode: AnimatedBackgroundMode) = stringResource(
+    when (mode) {
+        AnimatedBackgroundMode.ALWAYS -> R.string.settings_animated_bg_always
+        AnimatedBackgroundMode.WHEN_CHARGING -> R.string.settings_animated_bg_charging
+        AnimatedBackgroundMode.OFF -> R.string.settings_animated_bg_off
+    },
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun AnimatedBackgroundThemeChips(
     selected: AnimatedBackgroundTheme,
     onSelect: (AnimatedBackgroundTheme) -> Unit,
@@ -308,7 +344,7 @@ private fun AnimatedBackgroundThemeChips(
         AnimatedBackgroundTheme.PARTICLES  to stringResource(R.string.settings_animated_bg_theme_particles),
         AnimatedBackgroundTheme.AURORA     to stringResource(R.string.settings_animated_bg_theme_aurora),
     )
-    Row(
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -316,16 +352,15 @@ private fun AnimatedBackgroundThemeChips(
             val isSelected = selected == theme
             FilterChip(
                 selected = isSelected,
-                onClick = { onSelect(theme) },
+                onClick = touchClick { onSelect(theme) },
                 label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
 @Composable
-private fun AnimatedBackgroundRadioRow(
+private fun ChoiceRow(
     label: String,
     chosen: Boolean,
     onClick: () -> Unit,
@@ -333,12 +368,13 @@ private fun AnimatedBackgroundRadioRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .heightIn(min = 48.dp)
+            .selectable(chosen, role = Role.RadioButton, onClick = touchClick(onClick)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(
             selected = chosen,
-            onClick = onClick,
+            onClick = null,
         )
         Text(
             text = label,
@@ -414,6 +450,23 @@ private fun knobTitle(index: Int): String = when (index) {
 }
 
 @Composable
+private fun slotSummary(slot: PlatformSlotState): String = stringResource(
+    when {
+        slot.channel == HostDeliveryChannel.MAC_BRIDGE && slot.macBridgeClientAlive -> R.string.dash_mac_bridge_connected
+        slot.channel == HostDeliveryChannel.MAC_BRIDGE && slot.macBridgeServerRunning -> R.string.dash_mac_bridge_server_ready
+        slot.channel == HostDeliveryChannel.MAC_BRIDGE -> R.string.dash_mac_bridge_inactive
+        slot.host.isBlank() -> R.string.settings_slot_not_configured
+        slot.healthOk == null -> R.string.settings_lan_health_unknown
+        slot.healthOk -> R.string.settings_slot_healthy
+        slot.healthRetrying -> R.string.settings_slot_retrying
+        else -> R.string.settings_slot_offline
+    },
+)
+
+internal fun validPort(text: String) = text.toIntOrNull()?.takeIf { it in 1..65535 }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun SlotCard(
     slot: PlatformSlotState,
     showChannelSelector: Boolean,
@@ -421,60 +474,18 @@ private fun SlotCard(
     onTest: () -> Unit,
     onForget: () -> Unit,
     onSetChannel: (HostDeliveryChannel) -> Unit,
-    bridgeServerLocalIp: String? = null,
 ) {
-    var hostDraft by remember { mutableStateOf(slot.host) }
-    var portDraft by remember { mutableStateOf(slot.port.toString()) }
-    LaunchedEffect(slot.host, slot.port) {
-        hostDraft = slot.host
-        portDraft = slot.port.toString()
-    }
+    var hostDraft by rememberSaveable(slot.host) { mutableStateOf(slot.host) }
+    var portDraft by rememberSaveable(slot.port) { mutableStateOf(slot.port.toString()) }
+    val bridgeServerLocalIp = slot.macBridgeServerLocalIp
 
     ElevatedInfoCard {
         if (showChannelSelector) {
-            Text(
-                text = stringResource(R.string.settings_lan_channel_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.settings_mac_channel_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSetChannel(HostDeliveryChannel.LAN) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = slot.channel == HostDeliveryChannel.LAN,
-                    onClick = { onSetChannel(HostDeliveryChannel.LAN) },
-                )
-                Text(
-                    text = stringResource(R.string.settings_mac_channel_lan),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+            ChoiceRow(stringResource(R.string.settings_mac_channel_lan), slot.channel == HostDeliveryChannel.LAN) {
+                onSetChannel(HostDeliveryChannel.LAN)
             }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSetChannel(HostDeliveryChannel.MAC_BRIDGE) },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(
-                    selected = slot.channel == HostDeliveryChannel.MAC_BRIDGE,
-                    onClick = { onSetChannel(HostDeliveryChannel.MAC_BRIDGE) },
-                )
-                Text(
-                    text = stringResource(R.string.settings_mac_channel_bridge),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
+            ChoiceRow(stringResource(R.string.settings_mac_channel_bridge), slot.channel == HostDeliveryChannel.MAC_BRIDGE) {
+                onSetChannel(HostDeliveryChannel.MAC_BRIDGE)
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -496,6 +507,8 @@ private fun SlotCard(
             Spacer(Modifier.height(10.dp))
         }
         if (!isBridgeChannel) {
+            val port = validPort(portDraft)
+            val changed = hostDraft.trim() != slot.host || port != slot.port
             OutlinedTextField(
                 value = hostDraft,
                 onValueChange = { hostDraft = it },
@@ -507,50 +520,38 @@ private fun SlotCard(
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = portDraft,
-                onValueChange = { v -> portDraft = v.filter { it.isDigit() }.take(5) },
+                onValueChange = { portDraft = it },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                isError = port == null,
                 label = { Text(stringResource(R.string.settings_lan_port_label)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (port == null) {
+                Text(stringResource(R.string.settings_invalid_port), color = MaterialTheme.colorScheme.error)
+            }
+            if (changed && slot.pairActive) {
+                Text(stringResource(R.string.settings_change_endpoint_warning), color = MaterialTheme.colorScheme.error)
+            }
             Spacer(Modifier.height(12.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Button(
-                    onClick = {
-                        val p = portDraft.toIntOrNull()?.coerceIn(1, 65_535) ?: slot.port
-                        onApply(hostDraft.trim(), p)
-                    },
-                    modifier = Modifier.weight(1f),
+                    onClick = touchClick { if (port != null) onApply(hostDraft.trim(), port) },
+                    enabled = changed && port != null,
                 ) {
                     Text(stringResource(R.string.settings_lan_apply))
                 }
-                Button(
-                    onClick = onTest,
-                    enabled = slot.host.isNotBlank() && hostDraft.trim() == slot.host && portDraft.toIntOrNull() == slot.port,
+                OutlinedButton(
+                    onClick = touchClick(onTest),
+                    enabled = slot.host.isNotBlank() && !changed,
                 ) {
                     Text(stringResource(R.string.settings_lan_test_health))
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(
-                when {
-                    isBridgeChannel && slot.macBridgeClientAlive -> R.string.dash_mac_bridge_connected
-                    isBridgeChannel && slot.macBridgeServerRunning -> R.string.dash_mac_bridge_server_ready
-                    isBridgeChannel -> R.string.dash_mac_bridge_inactive
-                    slot.host.isBlank() -> R.string.settings_slot_not_configured
-                    slot.healthOk == null -> R.string.settings_lan_health_unknown
-                    slot.healthOk -> R.string.settings_slot_healthy
-                    slot.healthRetrying -> R.string.settings_slot_retrying
-                    else -> R.string.settings_slot_offline
-                },
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         if (!isBridgeChannel) {
             Spacer(Modifier.height(6.dp))
             val link = slot.lanLinkStatus
@@ -570,7 +571,7 @@ private fun SlotCard(
         if (slot.pairActive) {
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
-                onClick = onForget,
+                onClick = touchClick(onForget),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.settings_lan_forget_link))
@@ -597,43 +598,25 @@ private fun SlotCard(
 }
 
 @Composable
-private fun AdvancedSection(
-    state: AppState,
-    onHostAutoDetectChanged: (Boolean) -> Unit,
+private fun SettingsSwitch(
+    title: String,
+    checked: Boolean,
+    onChanged: (Boolean) -> Unit,
+    hint: String? = null,
+    previewFeedback: Boolean? = null,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val toggle = touchClick(previewFeedback) { onChanged(!checked) }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { expanded = !expanded }
-            .padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { toggle() }),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = "AVANZADO",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Icon(
-            imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-        )
-    }
-    AnimatedVisibility(visible = expanded) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            HostAutoDetectCard(
-                state = state,
-                onHostAutoDetectChanged = onHostAutoDetectChanged,
-            )
-            SectionLabel(stringResource(R.string.settings_calibration_map))
-            CalibrationMapCard(calibration = state.hardwareCalibration)
-            SectionLabel(stringResource(R.string.settings_activations_recent))
-            DeckActivationsCompactCard(entries = state.recentDeckActivations.take(SETTINGS_ACTIVATIONS_VISIBLE))
-            RawTailCard(lines = state.rawInputDiagnostics)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -643,37 +626,11 @@ private fun HostAutoDetectCard(
     onHostAutoDetectChanged: (Boolean) -> Unit,
 ) {
     ElevatedInfoCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = stringResource(R.string.settings_host_auto_detect),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.weight(1f).widthIn(max = 220.dp),
-            )
-            Switch(
-                checked = state.hostPlatformSource == HostPlatformSource.AUTOMATIC,
-                onCheckedChange = onHostAutoDetectChanged,
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.settings_host_auto_detect_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = if (state.hostPlatformSource == HostPlatformSource.AUTOMATIC) {
-                stringResource(R.string.settings_host_source_auto)
-            } else {
-                stringResource(R.string.settings_host_source_manual)
-            },
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
+        SettingsSwitch(
+            stringResource(R.string.settings_host_auto_detect),
+            state.hostPlatformSource == HostPlatformSource.AUTOMATIC,
+            onHostAutoDetectChanged,
+            stringResource(R.string.settings_host_auto_detect_hint),
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -721,30 +678,10 @@ private fun KeepKeyboardAwakeCard(
     onChanged: (Boolean) -> Unit,
 ) {
     ElevatedInfoCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.settings_keep_keyboard_awake_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.settings_keep_keyboard_awake_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Switch(
-                checked = keepAwake,
-                onCheckedChange = onChanged,
-            )
-        }
+        SettingsSwitch(
+            stringResource(R.string.settings_keep_keyboard_awake_title), keepAwake, onChanged,
+            stringResource(R.string.settings_keep_keyboard_awake_desc),
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(R.string.settings_keep_keyboard_awake_experimental),
@@ -825,11 +762,11 @@ private fun DeckActivationsCompactCard(entries: List<DeckActivationLogEntry>) {
 @Composable
 private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(Locale.getDefault()),
-        modifier = modifier,
-        style = MaterialTheme.typography.labelSmall,
+        text = text,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleSmall,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.primary,
+        color = MaterialTheme.colorScheme.onSurface,
     )
 }
 
@@ -840,7 +777,6 @@ private fun ElevatedInfoCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -862,6 +798,7 @@ private fun StatusRow(
     ) {
         Text(
             text = label,
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -869,10 +806,11 @@ private fun StatusRow(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
             color = if (positive) {
-                MaterialTheme.colorScheme.primary
-            } else {
                 MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
     }
@@ -909,47 +847,15 @@ private fun formatTime(epochMs: Long): String {
 
 @Composable
 private fun AccessibilityServiceCard(onOpenAccessibilitySettings: () -> Unit) {
-    val context = LocalContext.current
-    var isEnabled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        isEnabled = isAccessibilityServiceEnabled(context)
-    }
     ElevatedInfoCard {
-        Text(
-            text = stringResource(R.string.settings_accessibility_title),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(6.dp))
         Text(
             text = stringResource(R.string.settings_accessibility_desc),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = if (isEnabled) {
-                    stringResource(R.string.settings_accessibility_status_on)
-                } else {
-                    stringResource(R.string.settings_accessibility_status_off)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isEnabled) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(Modifier.height(10.dp))
         Button(
-            onClick = onOpenAccessibilitySettings,
+            onClick = touchClick(onOpenAccessibilitySettings),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(stringResource(R.string.settings_accessibility_open))

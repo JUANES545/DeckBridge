@@ -2,6 +2,11 @@
 
 package com.example.deckbridge.ui.deck
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.example.deckbridge.ui.touchClick
+
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -105,7 +110,7 @@ fun GridButtonEditScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.grid_edit_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = touchClick(onBack)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.grid_edit_cancel))
                     }
                 },
@@ -174,6 +179,8 @@ fun GridButtonEditScreen(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(scroll)
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .padding(bottom = 8.dp),
@@ -343,6 +350,7 @@ private fun GridEditBottomBar(
         ButtonDefaults.ContentPadding
     }
     Surface(
+        modifier = Modifier.navigationBarsPadding(),
         tonalElevation = 2.dp,
         shadowElevation = if (compact) 2.dp else 6.dp,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -356,7 +364,7 @@ private fun GridEditBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 IconButton(
-                    onClick = onReset,
+                    onClick = touchClick(onReset),
                     modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
@@ -366,7 +374,7 @@ private fun GridEditBottomBar(
                     )
                 }
                 OutlinedButton(
-                    onClick = onCancel,
+                    onClick = touchClick(onCancel),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 40.dp),
@@ -379,7 +387,7 @@ private fun GridEditBottomBar(
                     )
                 }
                 Button(
-                    onClick = onSave,
+                    onClick = touchClick(onSave),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 40.dp),
@@ -400,7 +408,7 @@ private fun GridEditBottomBar(
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 TextButton(
-                    onClick = onReset,
+                    onClick = touchClick(onReset),
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
                     Text(resetLabel)
@@ -410,13 +418,13 @@ private fun GridEditBottomBar(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     OutlinedButton(
-                        onClick = onCancel,
+                        onClick = touchClick(onCancel),
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(stringResource(R.string.grid_edit_cancel))
                     }
                     Button(
-                        onClick = onSave,
+                        onClick = touchClick(onSave),
                         modifier = Modifier.weight(1f),
                     ) {
                         Text(stringResource(R.string.grid_edit_save))
@@ -626,7 +634,7 @@ private fun KindFilterChip(
 ) {
     FilterChip(
         selected = selected,
-        onClick = { onSelect(kind) },
+        onClick = touchClick { onSelect(kind) },
         label = {
             Text(
                 text = kindLabel(kind),
@@ -700,7 +708,7 @@ private fun IntentChoiceCards(
         options.forEach { opt ->
             val selected = selectedIntentId == opt.intentId
             Card(
-                onClick = { onSelect(opt.intentId) },
+                onClick = touchClick { onSelect(opt.intentId) },
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = if (selected) {
@@ -745,7 +753,7 @@ private fun IconTokenPicker(
             val selected = selectedToken == opt.token
             FilterChip(
                 selected = selected,
-                onClick = { onPick(opt.token) },
+                onClick = touchClick { onPick(opt.token) },
                 label = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

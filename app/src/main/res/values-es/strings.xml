@@ -267,11 +267,34 @@
     <string name="mock_preview_keyboard_detail">Datos simulados para vista previa</string>
     <string name="mock_preview_screen_status">Vista previa · Hardware simulado</string>
 
-    <string name="settings_title">Diagnóstico y registros</string>
+    <string name="settings_title">Ajustes</string>
+    <string name="settings_diagnostics">Diagnóstico y registros</string>
+    <string name="settings_button_feedback">Vibración de botones</string>
+    <string name="settings_button_feedback_hint">Pulso breve al tocar. Respeta los ajustes de Android.</string>
+    <string name="settings_expanded">Sección abierta</string>
+    <string name="settings_collapsed">Sección cerrada</string>
+    <string name="settings_invalid_port">Escribe un puerto de 1 a 65535.</string>
+    <string name="settings_change_endpoint_warning">Guardar otra dirección o puerto elimina este vínculo.</string>
+    <string name="deck_pages">Gestionar páginas</string>
+    <string name="deck_page_number">Página %1$d</string>
+    <string name="deck_name_page">Nombrar página</string>
+    <string name="deck_reorder_page">Reordenar página</string>
+    <string name="deck_audio_outputs">Salidas de audio</string>
+    <string name="deck_audio_outputs_hint">Dispositivos de audio del Mac</string>
+    <string name="deck_remove_audio">Quitar página de audio</string>
+    <string name="deck_remove_audio_hint">Usa el botón de quitar junto a Salidas de audio.</string>
+    <string name="deck_add_page">Añadir página</string>
+    <string name="deck_page_count">%1$d de %2$d páginas</string>
+    <string name="deck_duplicate_page">Duplicar página</string>
+    <string name="deck_duplicate_hint">Insertar una copia después de esta página</string>
+    <string name="deck_audio_no_duplicate">No puedes duplicar la página de audio.</string>
+    <string name="deck_limit">Límite de páginas alcanzado</string>
+    <string name="deck_delete_page">Eliminar página</string>
+    <string name="deck_delete_hint">Quitar la página actual y sus atajos</string>
+    <string name="deck_last_page">Conserva al menos una página.</string>
     <string name="settings_back">Atrás</string>
-    <string name="settings_add_another_host_title">Emparejar otro ordenador</string>
-    <string name="settings_add_another_host_subtitle">Añade un equipo Windows o Mac sin reemplazar tu mazo actual.</string>
-    <string name="fab_open_settings">Abrir diagnóstico y registros</string>
+    <string name="settings_add_another_host_title">Emparejar un equipo</string>
+    <string name="fab_open_settings">Abrir ajustes</string>
     <string name="home_open_pc_connect">Conectar con el ordenador</string>
     <string name="home_lan_link_lost_title">Enlace con el PC no disponible</string>
     <string name="home_lan_link_lost_body">DeckBridge no puede alcanzar ahora el equipo guardado por la red.</string>
@@ -297,14 +320,11 @@
     <string name="dash_mac_bridge_connected">Mac Bridge · conectado</string>
     <string name="dash_mac_bridge_linked">Mac Bridge · vinculado</string>
 
-    <string name="settings_calibration_wizard_section">Disposición del hardware</string>
-    <string name="settings_calibration_wizard_hint">Aprende las teclas del pad y las perillas en el dispositivo físico. Puedes repetirlo cuando quieras.</string>
-    <string name="settings_calibration_wizard_button">Iniciar asistente de calibración</string>
+    <string name="settings_calibration_wizard_button">Calibrar teclas y perillas</string>
     <string name="settings_logcat_hint_title">Logcat</string>
     <string name="settings_logcat_hint_body">Etiqueta: DeckBridge · Líneas: [STATE] [INPUT] [MATCH] [UI] [PERF] [CAL] [KNOB] [ACTION] [HID] [LAN] [QR] [DBG] · Teclas detalladas: solo builds DEBUG · adb logcat -s DeckBridge</string>
 
     <string name="settings_section_animated_background">Fondo animado</string>
-    <string name="settings_animated_bg_hint">Fondo animado en la pantalla principal. Mantiene los píxeles en movimiento para evitar la quemadura de pantalla OLED. Desactivado usa solo la cuadrícula estática.</string>
     <string name="settings_animated_bg_always">Siempre</string>
     <string name="settings_animated_bg_charging">Solo al cargar</string>
     <string name="settings_animated_bg_off">Desactivado</string>
@@ -333,8 +353,8 @@
     <string name="settings_lan_host_label">Nombre o IP del PC</string>
     <string name="settings_lan_host_placeholder">p. ej. 192.168.1.10</string>
     <string name="settings_lan_port_label">Puerto</string>
-    <string name="settings_lan_apply">Guardar dirección</string>
-    <string name="settings_lan_test_health">Probar conexión (GET /health)</string>
+    <string name="settings_lan_apply">Guardar</string>
+    <string name="settings_lan_test_health">Probar conexión</string>
     <string name="settings_lan_health_unknown">Estado: sin probar en esta sesión</string>
     <string name="settings_lan_health_ok">Estado: correcto</string>
     <string name="settings_lan_health_fail">Estado: falló (¿misma Wi‑Fi? ¿agente en marcha? ¿firewall?)</string>
@@ -354,7 +374,7 @@
     <string name="settings_hid_debug_empty">(vacío hasta el próximo refresco HID/USB)</string>
     <string name="settings_hid_root_label">Shell privilegiado para esta app</string>
     <string name="settings_host_auto_detect">Detección automática del equipo</string>
-    <string name="settings_host_auto_detect_hint">Experimental. Android no puede saber Windows vs macOS solo por USB; a menudo verás “Desconocido” y deberás elegir la plataforma en la pantalla principal.</string>
+    <string name="settings_host_auto_detect_hint">Experimental. Si falla, elige Windows o Mac en el panel principal.</string>
     <string name="settings_host_source_manual">Equipo: selección manual</string>
     <string name="settings_host_source_auto">Equipo: automático (heurística)</string>
     <string name="settings_hid_transport">Transporte HID</string>
@@ -437,7 +457,7 @@
     <string name="connect_scan_error">Problema al buscar: %1$s</string>
     <string name="connect_add_computer">Agregar computador</string>
     <string name="connect_add_computer_add_host">Escanear QR para añadir otro ordenador</string>
-    <string name="connect_hint">Mantén el agente en el PC y ambos en la misma red. Si hace falta, configura la IP a mano en Diagnósticos.</string>
+    <string name="connect_hint">Abre el agente en la misma red. También puedes introducir la IP en Ajustes.</string>
     <string name="connect_hint_add_host">Mantienes el enlace actual. Elige un ordenador nuevo en la lista o escanea un QR de emparejamiento.</string>
     <string name="connect_trust_banner">Este teléfono ya tiene un enlace guardado con un ordenador. Elige uno abajo o escanea un QR para cambiar.</string>
     <string name="connect_trust_banner_add_host">Ya tienes un ordenador vinculado. Elige otro equipo abajo o escanea un QR de emparejamiento para añadirlo. Tu mazo actual no se sustituye.</string>
@@ -451,7 +471,7 @@
     <string name="connect_help_title">Cómo conectar</string>
     <string name="connect_help_body">1) Instala y abre el agente DeckBridge en el PC.\n2) Móvil y PC en la misma LAN (Wi‑Fi).\n3) Escanea un QR o elige un equipo, luego aprueba el código corto en el PC (mira la consola del agente).</string>
     <string name="connect_help_title_add_host">Añadir otro ordenador</string>
-    <string name="connect_help_body_add_host">1) Abre el agente DeckBridge en el nuevo equipo Windows o Mac.\n2) Mantén el móvil en la misma Wi‑Fi que ese ordenador.\n3) Escanea su QR de emparejamiento o elígelo en la lista y aprueba el código en la consola del agente.\n\nMás adelante puedes cambiar el host activo en diagnósticos; esta pantalla sirve para enlazar otro ordenador con este teléfono.</string>
+    <string name="connect_help_body_add_host">1) Abre DeckBridge Agent en Windows o Mac.\n2) Conecta el móvil y el equipo a la misma red.\n3) Escanea el QR o elige el equipo en la lista y aprueba el código en el agente.</string>
     <string name="connect_help_close">Entendido</string>
     <string name="connect_pairing_title">Esperando a «%1$s»</string>
     <string name="connect_pairing_body">En el PC, aprueba este código en el agente DeckBridge (mira la consola del agente para el comando curl exacto). El móvil seguirá solo cuando el host acepte.</string>
@@ -508,7 +528,7 @@
     <!-- Ruteo de dos ranuras (#dual-slot) -->
     <string name="settings_section_windows_pc">PC Windows</string>
     <string name="settings_section_mac">Mac</string>
-    <string name="settings_slot_not_configured">Sin configurar — toca para configurar</string>
+    <string name="settings_slot_not_configured">Sin configurar</string>
     <string name="settings_slot_healthy">El agente responde</string>
     <string name="settings_slot_retrying">Reconectando…</string>
     <string name="settings_slot_offline">Sin respuesta</string>
@@ -544,11 +564,11 @@
     <string name="accessibility_service_description">Permite enviar atajos del teclado físico al equipo vinculado cuando DeckBridge está minimizado. DeckBridge no lee el texto de la pantalla ni las contraseñas.</string>
     <string name="settings_section_background">Segundo plano</string>
     <string name="settings_accessibility_title">Teclado en segundo plano</string>
-    <string name="settings_accessibility_desc">Activa el servicio de accesibilidad para enviar atajos al equipo cuando DeckBridge esté minimizado. La notificación persistente mantiene activas las conexiones LAN y Mac Bridge.</string>
-    <string name="settings_accessibility_status_on">Activo: el teclado funciona en segundo plano</string>
-    <string name="settings_accessibility_status_off">Inactivo: solo funciona con la app en primer plano</string>
+    <string name="settings_accessibility_desc">Activa DeckBridge en Accesibilidad de Android para usar los atajos del teclado físico con la app minimizada.</string>
+    <string name="settings_accessibility_status_on">Servicio activo</string>
+    <string name="settings_accessibility_status_off">Servicio inactivo</string>
     <string name="settings_accessibility_open">Abrir los ajustes de accesibilidad</string>
-    <string name="settings_accessibility_privacy_note">Privacidad: DeckBridge no lee el texto de la pantalla ni las contraseñas. Solo reenvía los atajos configurados al equipo vinculado.</string>
+    <string name="settings_accessibility_privacy_note">El servicio recibe pulsaciones físicas, no el contenido de la pantalla. Envía los atajos configurados al equipo vinculado.</string>
     <string name="settings_keep_keyboard_awake_title">Mantener el teclado activo</string>
     <string name="settings_keep_keyboard_awake_desc">Envía señales BLE periódicas para evitar que el teclado entre en suspensión por inactividad.</string>
     <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental. Consume más batería y puede no funcionar con algunos teclados.</string>

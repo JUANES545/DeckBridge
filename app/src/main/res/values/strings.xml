@@ -277,11 +277,34 @@
     <string name="mock_preview_keyboard_detail">Simulated data for preview</string>
     <string name="mock_preview_screen_status">Preview · Simulated hardware</string>
 
-    <string name="settings_title">Diagnostics &amp; logs</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_diagnostics">Diagnostics &amp; logs</string>
+    <string name="settings_button_feedback">Button vibration</string>
+    <string name="settings_button_feedback_hint">Short pulse on tap. Uses Android touch feedback.</string>
+    <string name="settings_expanded">Expanded</string>
+    <string name="settings_collapsed">Collapsed</string>
+    <string name="settings_invalid_port">Enter a port from 1 to 65535.</string>
+    <string name="settings_change_endpoint_warning">Saving a new address or port removes this pairing.</string>
+    <string name="deck_pages">Manage pages</string>
+    <string name="deck_page_number">Page %1$d</string>
+    <string name="deck_name_page">Name this page</string>
+    <string name="deck_reorder_page">Reorder page</string>
+    <string name="deck_audio_outputs">Audio outputs</string>
+    <string name="deck_audio_outputs_hint">Mac audio devices</string>
+    <string name="deck_remove_audio">Remove audio page</string>
+    <string name="deck_remove_audio_hint">Use the remove button beside Audio outputs.</string>
+    <string name="deck_add_page">Add page</string>
+    <string name="deck_page_count">%1$d of %2$d pages</string>
+    <string name="deck_duplicate_page">Duplicate page</string>
+    <string name="deck_duplicate_hint">Insert a copy after this page</string>
+    <string name="deck_audio_no_duplicate">You cannot duplicate the audio page.</string>
+    <string name="deck_limit">Page limit reached</string>
+    <string name="deck_delete_page">Delete page</string>
+    <string name="deck_delete_hint">Remove the current page and its shortcuts</string>
+    <string name="deck_last_page">Keep at least one page.</string>
     <string name="settings_back">Back</string>
-    <string name="settings_add_another_host_title">Link another computer</string>
-    <string name="settings_add_another_host_subtitle">Add a Windows or Mac host while keeping your deck as it is.</string>
-    <string name="fab_open_settings">Open diagnostics and logs</string>
+    <string name="settings_add_another_host_title">Pair a computer</string>
+    <string name="fab_open_settings">Open settings</string>
     <string name="home_open_pc_connect">Connect to computer</string>
     <string name="home_lan_link_lost_title">PC link unavailable</string>
     <string name="home_lan_link_lost_body">DeckBridge cannot reach your saved computer over the network right now.</string>
@@ -317,14 +340,11 @@
     <string name="banner_mac_bridge_body_server_ready">Start the Mac agent — bridge server is ready</string>
     <string name="banner_mac_bridge_body_inactive">Mac Bridge server isn\'t running. Open DeckBridge settings.</string>
 
-    <string name="settings_calibration_wizard_section">Hardware layout</string>
-    <string name="settings_calibration_wizard_hint">Learn your pad keys and knobs on the physical device. You can re-run this anytime.</string>
-    <string name="settings_calibration_wizard_button">Start calibration wizard</string>
+    <string name="settings_calibration_wizard_button">Calibrate keys and knobs</string>
     <string name="settings_logcat_hint_title">Logcat</string>
     <string name="settings_logcat_hint_body">Tag: DeckBridge · Lines: [STATE] [INPUT] [MATCH] [UI] [PERF] [CAL] [KNOB] [ACTION] [HID] [LAN] [QR] [DBG] · Verbose keys: DEBUG builds only · adb logcat -s DeckBridge</string>
 
     <string name="settings_section_animated_background">Animated background</string>
-    <string name="settings_animated_bg_hint">Animated background on the home screen. Keeps pixels moving to prevent OLED burn-in. Off uses the static grid only.</string>
     <string name="settings_animated_bg_always">Always</string>
     <string name="settings_animated_bg_charging">Only while charging</string>
     <string name="settings_animated_bg_off">Off</string>
@@ -353,8 +373,8 @@
     <string name="settings_lan_host_label">PC hostname or IP</string>
     <string name="settings_lan_host_placeholder">e.g. 192.168.1.10</string>
     <string name="settings_lan_port_label">Port</string>
-    <string name="settings_lan_apply">Save address</string>
-    <string name="settings_lan_test_health">Test connection (GET /health)</string>
+    <string name="settings_lan_apply">Save</string>
+    <string name="settings_lan_test_health">Test connection</string>
     <string name="settings_lan_health_unknown">Health: not tested this session</string>
     <string name="settings_lan_health_ok">Health: OK</string>
     <string name="settings_lan_health_fail">Health: failed (same Wi‑Fi? agent running? firewall?)</string>
@@ -374,7 +394,7 @@
     <string name="settings_hid_debug_empty">(empty until the next HID/USB refresh)</string>
     <string name="settings_hid_root_label">Privileged shell for this app</string>
     <string name="settings_host_auto_detect">Automatic host detection</string>
-    <string name="settings_host_auto_detect_hint">Experimental. Android cannot read Windows vs macOS from USB alone; you will often get "Unknown" and should pick the platform manually on the home screen.</string>
+    <string name="settings_host_auto_detect_hint">Experimental. If detection fails, select Windows or Mac on the deck.</string>
     <string name="settings_host_source_manual">Host: manual selection</string>
     <string name="settings_host_source_auto">Host: automatic (heuristic)</string>
     <string name="settings_hid_transport">HID transport</string>
@@ -458,7 +478,7 @@
     <string name="connect_scan_error">Scan issue: %1$s</string>
     <string name="connect_add_computer">Add computer</string>
     <string name="connect_add_computer_add_host">Scan QR to add another computer</string>
-    <string name="connect_hint">Keep the PC agent running and both devices on the same network. You can still set the address manually in Diagnostics.</string>
+    <string name="connect_hint">Run the agent on the same network. You can also enter an IP address in Settings.</string>
     <string name="connect_hint_add_host">Your existing link stays available. Choose a new computer from the list or scan a pairing QR.</string>
     <string name="connect_trust_banner">This phone already has a saved link to a computer. Pick yours below or scan a QR to switch.</string>
     <string name="connect_trust_banner_add_host">You already have a linked computer. Pick another machine below or scan a pairing QR to add one. Your current deck is not replaced.</string>
@@ -529,7 +549,7 @@
     <!-- Dual-slot routing (#dual-slot) -->
     <string name="settings_section_windows_pc">Windows PC</string>
     <string name="settings_section_mac">Mac</string>
-    <string name="settings_slot_not_configured">Not configured — tap to set up</string>
+    <string name="settings_slot_not_configured">Not configured</string>
     <string name="settings_slot_healthy">Agent reachable</string>
     <string name="settings_slot_retrying">Reconnecting…</string>
     <string name="settings_slot_offline">Not responding</string>
@@ -552,11 +572,11 @@
     <!-- Settings: background section -->
     <string name="settings_section_background">Background activity</string>
     <string name="settings_accessibility_title">Background keyboard</string>
-    <string name="settings_accessibility_desc">Enable the accessibility service to send shortcuts while DeckBridge is minimized. The persistent notification keeps LAN and Mac Bridge connections active.</string>
-    <string name="settings_accessibility_status_on">On: the keyboard works in the background</string>
-    <string name="settings_accessibility_status_off">Off: the keyboard only works with the app in the foreground</string>
+    <string name="settings_accessibility_desc">Enable DeckBridge in Android accessibility settings to use hardware shortcuts while the app is minimized.</string>
+    <string name="settings_accessibility_status_on">Service enabled</string>
+    <string name="settings_accessibility_status_off">Service disabled</string>
     <string name="settings_accessibility_open">Open accessibility settings</string>
-    <string name="settings_accessibility_privacy_note">Privacy: DeckBridge does not read screen text or passwords. It forwards only configured shortcuts to your paired computer.</string>
+    <string name="settings_accessibility_privacy_note">The service receives physical key events, not screen content. It sends configured shortcuts to your paired computer.</string>
     <string name="settings_keep_keyboard_awake_title">Keep keyboard awake</string>
     <string name="settings_keep_keyboard_awake_desc">Send periodic BLE pings to keep the keyboard from sleeping when idle.</string>
     <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental. Uses more battery and may not work on all keyboards.</string>

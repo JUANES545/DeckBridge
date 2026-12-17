@@ -160,6 +160,7 @@ fun DeckBridgeNavHost(
                     )
                 },
                 onKeepKeyboardAwakeChanged = viewModel::setKeepKeyboardAwake,
+                onButtonFeedbackChanged = repository::setButtonFeedback,
             )
         }
         composable(DeckBridgeDestinations.CALIBRATION) {

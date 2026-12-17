@@ -1,5 +1,12 @@
 package com.example.deckbridge.ui.home
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.example.deckbridge.R
+import com.example.deckbridge.ui.touchClick
+
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -31,7 +38,6 @@ private val DOT_SIZE_INACTIVE = 5.dp
 private val DOT_ALPHA_ACTIVE = 1.0f
 private val DOT_ALPHA_INACTIVE = 0.35f
 private val DOT_COLOR = Color.White
-private val DOT_SPACING = 8.dp
 // Minimum touch target per dot: 36×36 dp
 private val DOT_TOUCH_TARGET = 36.dp
 
@@ -54,7 +60,6 @@ fun PageIndicatorDots(
     isVertical: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val arrangement = Arrangement.spacedBy(DOT_SPACING)
     // Pill shape adapts to orientation
     val pillShape = if (isVertical) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp)
     val pillPadH = if (isVertical) 10.dp else 12.dp
@@ -74,15 +79,18 @@ fun PageIndicatorDots(
             label = "dot_alpha_$page",
         )
         val interactionSource = remember { MutableInteractionSource() }
+        val label = stringResource(R.string.deck_page_number, page + 1)
         // Large invisible touch target with visual dot centered inside
         Box(
             modifier = Modifier
                 .size(DOT_TOUCH_TARGET)
+                .semantics { contentDescription = label; selected = active }
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = false, radius = 16.dp),
-                    onClick = { onPageSelected(page) },
-                    onLongClick = onLongPress,
+                    onClick = touchClick { onPageSelected(page) },
+                    onLongClick = touchClick(onLongPress),
+                    onLongClickLabel = stringResource(R.string.deck_pages),
                 ),
             contentAlignment = Alignment.Center,
         ) {

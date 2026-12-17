@@ -241,5 +241,7 @@ interface DeckBridgeRepository {
     /** Persisted: send periodic BLE pings to prevent the BT keyboard from auto-sleeping. */
     fun setKeepKeyboardAwake(enabled: Boolean)
 
+    fun setButtonFeedback(enabled: Boolean)
+
     fun cleanup()
 }

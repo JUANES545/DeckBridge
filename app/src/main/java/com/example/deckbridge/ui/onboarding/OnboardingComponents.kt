@@ -1,5 +1,8 @@
 package com.example.deckbridge.ui.onboarding
 
+import androidx.compose.foundation.layout.heightIn
+import com.example.deckbridge.ui.touchClick
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,8 +59,8 @@ fun OnboardingPrimaryCta(
     enabled: Boolean = true,
 ) {
     Button(
-        onClick = onClick,
-        modifier = modifier.height(52.dp),
+        onClick = touchClick(onClick),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
@@ -79,8 +82,8 @@ fun OnboardingSecondaryCta(
     icon: (@Composable () -> Unit)? = null,
 ) {
     OutlinedButton(
-        onClick = onClick,
-        modifier = modifier.height(50.dp),
+        onClick = touchClick(onClick),
+        modifier = modifier.heightIn(min = 50.dp),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             contentColor = OnboardingTheme.textPrimary,

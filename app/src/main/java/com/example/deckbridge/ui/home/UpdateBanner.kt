@@ -1,5 +1,7 @@
 package com.example.deckbridge.ui.home
 
+import com.example.deckbridge.ui.touchClick
+
 import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -169,7 +171,7 @@ fun UpdateBanner(
             // CTA button (hidden while downloading)
             if (ctaLabel != null) {
                 TextButton(
-                    onClick        = ctaAction,
+                    onClick        = touchClick(ctaAction),
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 ) {
                     Text(
@@ -183,7 +185,7 @@ fun UpdateBanner(
 
             // Dismiss
             IconButton(
-                onClick  = onDismiss,
+                onClick  = touchClick(onDismiss),
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(

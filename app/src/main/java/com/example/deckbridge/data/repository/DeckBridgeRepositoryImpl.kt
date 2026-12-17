@@ -32,6 +32,8 @@ import com.example.deckbridge.data.mock.MockAppStateFactory
 import com.example.deckbridge.data.preferences.readAudioPageVisible
 import com.example.deckbridge.data.preferences.writeAudioPageVisible
 import com.example.deckbridge.data.preferences.readKeepKeyboardAwake
+import com.example.deckbridge.data.preferences.buttonFeedback
+import com.example.deckbridge.data.preferences.writeButtonFeedback
 import com.example.deckbridge.data.preferences.writeKeepKeyboardAwake
 import com.example.deckbridge.data.preferences.readAnimatedBackgroundMode
 import com.example.deckbridge.data.preferences.readAnimatedBackgroundTheme
@@ -127,6 +129,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -248,6 +251,12 @@ class DeckBridgeRepositoryImpl(
     init {
         hardwareBridge.setDeckKnobsLayout(_appState.value.deckKnobs)
         inputManager.registerInputDeviceListener(inputDeviceListener, mainHandler)
+
+        externalScope.launch {
+            dataStore.buttonFeedback().distinctUntilChanged().collect { enabled ->
+                _appState.update { it.copy(buttonFeedback = enabled) }
+            }
+        }
 
         externalScope.launch {
             _onboardingComplete.value = dataStore.readOnboardingCompleted()
@@ -873,6 +882,10 @@ class DeckBridgeRepositoryImpl(
             _appState.update { prev -> prev.copy(animatedBackgroundTheme = theme) }
             DeckBridgeLog.state("animated background theme set to $theme")
         }
+    }
+
+    override fun setButtonFeedback(enabled: Boolean) {
+        externalScope.launch { dataStore.writeButtonFeedback(enabled) }
     }
 
     override fun setKeepKeyboardAwake(enabled: Boolean) {
