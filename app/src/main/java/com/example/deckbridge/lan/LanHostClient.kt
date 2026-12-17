@@ -6,8 +6,11 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSink
 import org.json.JSONObject
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 // The Android receiver advertises agent_os on UDP and device on HTTP.
@@ -23,7 +26,10 @@ data class LanHealthResult(
     /** Present when the request included a pair token and the JSON carried `pairing.pair_token_valid`. */
     val pairTokenValid: Boolean?,
     val androidBridge: Boolean = false,
+    val transportFailure: Boolean = false,
 )
+
+internal class LanActionRejected(val statusCode: Int) : IllegalStateException("HTTP $statusCode")
 
 /**
  * HTTP client for the PC LAN agent: health, pairing v1, and POST /action.
@@ -48,6 +54,11 @@ class LanHostClient {
         // activation by up to 45 s (3 failures × 15 s) on an unreachable PC.
         .readTimeout(5, TimeUnit.SECONDS)
         .writeTimeout(5, TimeUnit.SECONDS)
+        .build()
+
+    private val actionHttp = http.newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
         .build()
 
     fun updateEndpoint(host: String, port: Int) {
@@ -108,18 +119,27 @@ class LanHostClient {
         }.getOrElse { e ->
             val msg = (e.message ?: e.javaClass.simpleName).take(200)
             DeckBridgeLog.lan("health FAIL $msg")
-            LanHealthResult(false, msg, null)
+            LanHealthResult(false, msg, null, transportFailure = e is IOException)
         }
     }
 
     suspend fun postAction(jsonBody: String): Result<Unit> = withContext(Dispatchers.IO) {
         val base = baseUrlOrNull() ?: return@withContext Result.failure(IllegalStateException("no host"))
         runCatching {
-            val body = jsonBody.toRequestBody(JSON_MEDIA)
+            // A shortcut must not be replayed, even on 503 with Retry-After: 0.
+            val body = object : RequestBody() {
+                private val bytes = jsonBody.toByteArray()
+                override fun isOneShot() = true
+                override fun contentType() = JSON_MEDIA
+                override fun contentLength() = bytes.size.toLong()
+                override fun writeTo(sink: BufferedSink) {
+                    sink.write(bytes)
+                }
+            }
             val req = Request.Builder().url("$base/action").post(body).addPairAuth().build()
-            http.newCall(req).execute().use { resp ->
+            actionHttp.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) Result.success(Unit)
-                else Result.failure(IllegalStateException("HTTP ${resp.code} ${resp.body?.string()?.take(120)}"))
+                else Result.failure(LanActionRejected(resp.code))
             }
         }.getOrElse { e ->
             DeckBridgeLog.lan("post FAIL ${e.message}")

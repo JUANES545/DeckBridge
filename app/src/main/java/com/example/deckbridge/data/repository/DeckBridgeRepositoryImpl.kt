@@ -1334,13 +1334,20 @@ class DeckBridgeRepositoryImpl(
         )
     }
 
-    private suspend fun applyLanHealthFailure(detail: String?, platform: HostPlatform) {
+    private fun applyLanHealthFailure(result: LanHealthResult, platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
         _appState.updateSlotForPlatform(p) {
-            copy(healthOk = false, healthDetail = detail, pairTokenValid = null)
+            copy(healthOk = false, healthDetail = result.detail, pairTokenValid = null)
         }
-        DeckBridgeLog.lan("LAN health FAIL slot=$p $detail url=${clientForPlatform(p).baseUrlOrNull() ?: "—"}")
-        onLanHealthFailed(p)
+        DeckBridgeLog.lan("LAN health FAIL slot=$p ${result.detail} url=${clientForPlatform(p).baseUrlOrNull() ?: "—"}")
+        val breaker = circuitBreakerForPlatform(p)
+        if (result.transportFailure) {
+            breaker.recordFailure()
+            onLanHealthFailed(p)
+        } else {
+            breaker.recordSuccess()
+            cancelLanHealthRetryLoop(p)
+        }
     }
 
     private suspend fun runLanHealthProbeForPlatform(platform: HostPlatform) {
@@ -1367,7 +1374,7 @@ class DeckBridgeRepositoryImpl(
             applyLanHealthSuccess(result, p)
             return
         }
-        if (EmulatorDetector.isProbablyEmulator() && client.host != "10.0.2.2") {
+        if (result.transportFailure && EmulatorDetector.isProbablyEmulator() && client.host != "10.0.2.2") {
             val savedHost = client.host
             val savedPort = client.port
             client.updateEndpoint("10.0.2.2", savedPort)
@@ -1384,12 +1391,10 @@ class DeckBridgeRepositoryImpl(
             }
             client.updateEndpoint(savedHost, savedPort)
             val merged = listOfNotNull(result.detail, emu.detail).joinToString(" · ").take(220)
-            cb.recordFailure()
-            applyLanHealthFailure(merged, p)
+            applyLanHealthFailure(result.copy(detail = merged), p)
             return
         }
-        cb.recordFailure()
-        applyLanHealthFailure(result.detail, p)
+        applyLanHealthFailure(result, p)
     }
 
     // Keep old name as alias for active slot (many callers)

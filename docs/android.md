@@ -18,4 +18,4 @@ For release signing with Gradle, follow [`keystore.properties.example`](../keyst
 
 On a trusted LAN, discovery uses UDP port `8766`. The [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#readme) listens for HTTP health checks, pairing and actions on port `8765` by default. Pairing authenticates the phone but does not encrypt HTTP traffic. Keep these ports off the public internet.
 
-After three consecutive failures, the app pauses LAN actions for that computer for 30 seconds. The next action can probe the connection. A successful health check clears the pause early. The app does not replay skipped actions.
+After three consecutive network failures, the app pauses LAN actions for that computer for 30 seconds. The next action can probe the connection. An HTTP response confirms reachability and clears the pause, even if the agent rejected the request. Rejected actions still show an error. The app does not retry or replay actions.

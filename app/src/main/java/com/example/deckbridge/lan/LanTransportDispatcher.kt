@@ -4,6 +4,7 @@ import com.example.deckbridge.actions.ActionDispatcher
 import com.example.deckbridge.actions.LoggingActionDispatcher
 import com.example.deckbridge.domain.model.ResolvedAction
 import com.example.deckbridge.logging.DeckBridgeLog
+import java.io.IOException
 
 /**
  * Sends resolved deck actions to the PC LAN agent over HTTP POST `/action`.
@@ -44,7 +45,10 @@ class LanTransportDispatcher(
             },
             onFailure = {
                 DeckBridgeLog.lan("LAN FAIL intent=${resolved.intentId} ${it.message}")
-                circuitBreaker.recordFailure()
+                when (it) {
+                    is LanActionRejected -> circuitBreaker.recordSuccess()
+                    is IOException -> circuitBreaker.recordFailure()
+                }
                 loggingFallback.dispatch(resolved)
             },
         )
