@@ -2,6 +2,10 @@ package com.example.deckbridge.ui.home
 
 import com.example.deckbridge.ui.touchClick
 import com.example.deckbridge.ui.studio.receiptLabel
+import com.example.deckbridge.studio.StudioRoute
+import com.example.deckbridge.studio.Receipt
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -114,7 +118,7 @@ fun DashboardLandscapeChrome(
     }
     Column(
         modifier = modifier
-            .width(56.dp)
+            .width(if (state.studioConnection.route == StudioRoute.STANDARD) 56.dp else 112.dp)
             .fillMaxHeight()
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -245,16 +249,28 @@ private fun ConnectionStatusPill(
 ) {
     val channel = state.hostDeliveryChannel
     val studio = state.studioConnection
-    if (studio.selected != null) {
+    if (studio.route != StudioRoute.STANDARD) {
         val status = studio.status
-        val text = if (status == null) studio.error ?: stringResource(R.string.dash_status_short_waiting)
-            else "${status.latencyMs} ms · ${status.volume?.let { "$it%" } ?: "—"}"
+        val text = when {
+            studio.route == StudioRoute.LOCKED -> stringResource(R.string.studio_blocked)
+            studio.error == "PROTOCOL" -> stringResource(R.string.studio_incompatible)
+            studio.error == "TLS_DATE" -> stringResource(R.string.studio_tls_date)
+            studio.error == "TLS" -> stringResource(R.string.studio_tls_failed)
+            studio.error != null -> stringResource(R.string.dash_status_short_offline)
+            status == null -> stringResource(R.string.dash_status_short_waiting)
+            else -> "${status.latencyMs} ms · ${status.volume?.let { "$it%" } ?: "—"}"
+        }
         val receipt = receiptLabel(studio.receipt)
-        Column(Modifier.semantics { contentDescription = "${studio.selected.address}, $text, $receipt" }) {
-            Text(if (compact) "TLS" else state.automaticProfile ?: studio.selected.address,
+        Column(Modifier.semantics(mergeDescendants = true) {
+            contentDescription = listOfNotNull(studio.selected?.address, text, receipt).joinToString(", ")
+        }) {
+            Text(state.automaticProfile ?: studio.selected?.address ?: "Studio",
                 color = if (status == null) Color(0xFFFFB020) else Color(0xFF2EE6A0), style = MaterialTheme.typography.labelSmall)
             Text(text, color = Color.White, style = MaterialTheme.typography.labelSmall)
-            if (!compact) Text(receipt, color = Color.White, style = MaterialTheme.typography.labelSmall)
+            if (studio.receipt != Receipt.NONE) Text(
+                receipt, color = Color.White, style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
         }
         return
     }

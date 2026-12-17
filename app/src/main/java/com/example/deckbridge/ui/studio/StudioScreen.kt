@@ -252,10 +252,13 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                     }) { Text(name) }
                 }
                 Text(stringResource(R.string.studio_templates), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.studio_focus), style = MaterialTheme.typography.bodySmall)
+                val catalog = state.studioConnection.status?.takeIf { "obs_hotkey" in it.capabilities }?.obs.orEmpty()
+                if (catalog.isEmpty()) Text(stringResource(R.string.studio_obs_required), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     studioTemplates.keys.forEach { name ->
-                        OutlinedButton(onClick = touchClick {
-                            candidate = deck.template(name) { id ->
+                        OutlinedButton(enabled = name != "OBS" || catalog.isNotEmpty(), onClick = touchClick {
+                            candidate = deck.template(name, catalog) { id ->
                                 studioActions.firstOrNull { it.intentId == id }?.let { context.getString(it.labelRes) }.orEmpty()
                             }
                         }) { Text(name) }
@@ -284,7 +287,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                             preview = true
                             tab = 0
                         }
-                    }) { Text(stringResource(if (discard) R.string.studio_discard else R.string.studio_preview)) }
+                    }) { Text(stringResource(if (discard) R.string.studio_discard_action else R.string.studio_preview)) }
                 }
             },
             dismissButton = {

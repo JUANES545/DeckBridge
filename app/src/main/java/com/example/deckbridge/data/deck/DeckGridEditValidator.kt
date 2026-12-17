@@ -16,16 +16,7 @@ object DeckGridEditValidator {
         DeckButtonIntent.SingleKey.Escape.intentId,
     )
 
-    private val allowedComboIntentIds = setOf(
-        DeckButtonIntent.KeyboardChord.Copy.intentId,
-        DeckButtonIntent.KeyboardChord.Paste.intentId,
-        DeckButtonIntent.KeyboardChord.Cut.intentId,
-        DeckButtonIntent.KeyboardChord.Search.intentId,
-        DeckButtonIntent.KeyboardChord.Undo.intentId,
-        DeckButtonIntent.KeyboardChord.Redo.intentId,
-        DeckButtonIntent.KeyboardChord.ShowDesktop.intentId,
-        DeckButtonIntent.KeyboardChord.SnippingOverlay.intentId,
-    )
+    private val allowedComboIntentIds = DeckGridEditorCatalog.comboOptions.map { it.intentId }.toSet()
 
     private val allowedMediaIntentIds = setOf(
         DeckButtonIntent.SystemMedia.VolumeUp.intentId,

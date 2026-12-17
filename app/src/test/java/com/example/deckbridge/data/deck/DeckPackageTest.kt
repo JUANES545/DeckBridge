@@ -3,6 +3,9 @@ package com.example.deckbridge.data.deck
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.deckbridge.data.preferences.*
 import com.example.deckbridge.domain.deck.*
+import com.example.deckbridge.domain.PlatformActionResolver
+import com.example.deckbridge.domain.model.HostPlatform
+import com.example.deckbridge.lan.LanActionJsonFactory
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -63,11 +66,28 @@ class DeckPackageTest {
         changes.forEach { mutate ->
             assertThrows(Exception::class.java) { DeckPackage.decode(JSONObject(text).also(mutate).toString().toByteArray()) }
         }
+
         listOf(text + "{}", text.replaceFirst("{", "{\"version\":1,"), text.replace("pad0", "pad1"),
             text.replace("media", "script"), text.replace("250", "9000")).forEach { invalid ->
             assertThrows(Exception::class.java) { DeckPackage.decode(invalid.toByteArray()) }
         }
         assertThrows(Exception::class.java) { DeckPackage.read(ByteArray(DeckPackage.LIMIT + 1).inputStream()) }
+    }
+
+    @Test fun templatesResolveToNativeChordsAndObsOnlyUsesPublishedIds() {
+        val expected = mapOf("VS Code" to listOf("shift", "p"), "Discord" to listOf("shift", "m"), "Premiere" to listOf("k"))
+        for ((name, suffix) in expected) {
+            val profile = DeckPackage.decode(DeckPackage.encode(deck.template(name) { it }))
+            val intent = DeckGridMacroMapper.toMacroButtons(profile.pages.activePage).first().intent
+            for ((platform, modifier) in listOf(HostPlatform.WINDOWS to "ctrl", HostPlatform.MAC to "cmd")) {
+                val action = PlatformActionResolver.resolve(intent, platform)
+                val json = JSONObject(requireNotNull(LanActionJsonFactory.actionJsonOrNull(action)))
+                assertEquals("combo", json.getString("type"))
+                assertEquals(listOf(modifier) + suffix, json.getJSONArray("keys").toList())
+            }
+        }
+        val obs = deck.template("OBS", mapOf("preview" to "Preview")) { it }
+        assertEquals("preview", obs.pages.activePage.buttons.first().gestures.getValue("tap").single().hotkeyId)
     }
 
     @Test fun editingCanRestoreCroppedCellsAndPasteWithoutDuplicatingIds() {

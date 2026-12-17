@@ -136,7 +136,7 @@ object LanActionJsonFactory {
                 HostPlatform.MAC                              -> listOf("cmd", "shift", "4")
                 HostPlatform.WINDOWS, HostPlatform.UNKNOWN   -> listOf("win", "shift", "s")
             }
-            else -> null
+            else -> com.example.deckbridge.domain.model.StudioShortcut.find(intentId)?.keys(p)
         }
     }
 
@@ -162,17 +162,7 @@ object LanActionJsonFactory {
                 .toString()
         }
 
-        // Combos — 8 intents × 2 effective platforms (WINDOWS + MAC) = 16 entries
-        val comboIntents = listOf(
-            "deck.intent.copy",
-            "deck.intent.paste",
-            "deck.intent.cut",
-            "deck.intent.search",
-            "deck.intent.undo",
-            "deck.intent.redo",
-            "deck.intent.show_desktop",
-            "deck.intent.snipping_overlay",
-        )
+        val comboIntents = com.example.deckbridge.data.deck.DeckGridEditorCatalog.comboOptions.map { it.intentId }
         for (platform in listOf(HostPlatform.WINDOWS, HostPlatform.MAC)) {
             for (intentId in comboIntents) {
                 val keys = comboKeysFor(intentId, platform) ?: continue

@@ -1,4 +1,19 @@
 <resources>
+    <string name="studio_palette">Command palette</string>
+    <string name="studio_quick_open">Quick open</string>
+    <string name="studio_sidebar">Toggle sidebar</string>
+    <string name="studio_mic">Toggle mic</string>
+    <string name="studio_deafen">Toggle deafen</string>
+    <string name="studio_switch">Quick switcher</string>
+    <string name="studio_cut">Add edit</string>
+    <string name="studio_export_media">Export media</string>
+    <string name="studio_save_project">Save project</string>
+    <string name="studio_focus">Keyboard shortcuts go to the focused app. Check its key bindings before use.</string>
+    <string name="studio_obs_required">OBS needs a connected Studio host with approved OBS hotkeys.</string>
+    <string name="studio_discard_action">Discard</string>
+    <string name="studio_offline">Offline. Action not sent.</string>
+    <string name="studio_blocked">Action blocked on this phone</string>
+    <string name="studio_incompatible">Incompatible protocol. Update DeckBridge and the agent to use Studio v1.</string>
     <string name="studio_muted">Muted</string>
     <string name="studio_audible">Sound on</string>
     <string name="studio_playing">Playing</string>
@@ -13,7 +28,7 @@
     <string name="studio_idle">No action sent</string>
     <string name="studio_sending">Sending…</string>
     <string name="studio_confirmed">Agent confirmed delivery</string>
-    <string name="studio_rejected">Action rejected</string>
+    <string name="studio_rejected">Agent rejected the action</string>
     <string name="studio_unknown">Outcome unknown. Check the host before repeating.</string>
     <string name="studio_host_error">Studio request failed</string>
     <string name="studio_tls_hint">HTTPS over LAN or Tailscale. Select a paired address to use it, even after restart. There is no automatic fallback to HTTP.</string>

@@ -24,8 +24,30 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-enum class Receipt { NONE, SENDING, CONFIRMED, REJECTED, UNKNOWN }
+enum class Receipt { NONE, SENDING, CONFIRMED, OFFLINE, BLOCKED, REJECTED, UNKNOWN }
 enum class StudioRoute { LOCKED, STANDARD, SECURE }
+
+internal fun receiptForFailure(e: Throwable): Receipt = when {
+    e is AgentRejected || (e is StudioHttpError && e.code in listOf(400, 401, 403, 404, 422)) -> Receipt.REJECTED
+    e is java.net.ConnectException || e is java.net.NoRouteToHostException ||
+        e is java.net.UnknownHostException || e is javax.net.ssl.SSLHandshakeException -> Receipt.OFFLINE
+    else -> Receipt.UNKNOWN
+}
+
+internal fun StudioConnection.blockReason(action: JSONObject, platform: HostPlatform?): Receipt? {
+    if (route != StudioRoute.SECURE || selected == null) return Receipt.BLOCKED
+    if (status == null) return if (error == "PROTOCOL") Receipt.BLOCKED else Receipt.OFFLINE
+    val type = action.optString("type")
+    if (type !in status.capabilities) return Receipt.BLOCKED
+    if (platform != null && (platform == HostPlatform.MAC) != (status.agentOs == "darwin")) return Receipt.BLOCKED
+    val allowed = when (type) {
+        "app_launch" -> action.optString("app_id") in status.apps
+        "obs_hotkey" -> action.optString("id") in status.obs
+        "volume_set" -> (action.opt("volume") as? Int) in 0..100
+        else -> true
+    }
+    return if (allowed) null else Receipt.BLOCKED
+}
 
 internal fun storedRoute(db: JSONObject): StudioRoute = when {
     !db.has("selected") -> if (db.length() == 0) StudioRoute.STANDARD else StudioRoute.LOCKED
@@ -192,10 +214,8 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
 
     fun authorize(grant: SequenceGrant, enabled: Boolean) {
         mutable.update { current ->
-            require(current.selected == grant.host)
-            if (enabled) {
-                val status = requireNotNull(current.status)
-                require(grant.steps.all(status::allows))
+            if (current.selected != grant.host || (enabled && current.status?.let { grant.steps.all(it::allows) } != true)) {
+                return@update current.copy(receipt = Receipt.BLOCKED)
             }
             current.copy(grants = if (enabled) current.grants + grant else current.grants - grant)
         }
@@ -225,11 +245,15 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
                     throw e
                 } catch (e: Exception) {
                     if (target !== session) return@launch
-                    mutable.update { it.copy(status = null, error = when (e) {
-                        is StudioHttpError -> "HTTP ${e.code}"
-                        else -> if (e.isCertificateDateError()) "TLS_DATE" else "TLS"
-                    }) }
-                    if (e is StudioHttpError && e.code == 401) return@launch
+                    val reason = when {
+                        e is StudioProtocolError || (e is StudioHttpError && e.code in listOf(404, 426)) -> "PROTOCOL"
+                        e is StudioHttpError -> "HTTP ${e.code}"
+                        e.isCertificateDateError() -> "TLS_DATE"
+                        e is javax.net.ssl.SSLException -> "TLS"
+                        else -> "OFFLINE"
+                    }
+                    mutable.update { it.copy(status = null, error = reason) }
+                    if (reason == "PROTOCOL" || (e is StudioHttpError && e.code == 401)) return@launch
                     delay(pause)
                     pause = (pause * 2).coerceAtMost(30000L)
                 }
@@ -244,34 +268,32 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
 
     override suspend fun dispatch(resolved: ResolvedAction): Result<Unit> {
         val body = LanActionJsonFactory.actionJsonOrNull(resolved)
-            ?: return Result.failure(IllegalArgumentException("Unsupported action"))
+            ?: return blocked()
         return send(JSONObject(body), resolved.platform)
     }
 
+    internal fun blocked(reason: Receipt = Receipt.BLOCKED): Result<Unit> {
+        mutable.update { it.copy(receipt = reason) }
+        return Result.failure(DeliveryFailure(reason))
+    }
+
     suspend fun send(action: JSONObject, platform: HostPlatform? = null): Result<Unit> {
-        val target = session ?: return Result.failure(IllegalStateException("No Studio host"))
+        val target = session ?: return blocked()
+        mutable.value.blockReason(action, platform)?.let { return blocked(it) }
         mutable.update { it.copy(receipt = Receipt.SENDING) }
         val receipt = try {
-            val status = requireNotNull(mutable.value.status)
-            require(action.getString("type") in status.capabilities)
-            when (action.getString("type")) {
-                "app_launch" -> require(action.getString("app_id") in status.apps)
-                "obs_hotkey" -> require(action.getString("id") in status.obs)
-                "volume_set" -> require(action.getInt("volume") in 0..100)
-            }
-            if (platform != null) require((platform == HostPlatform.MAC) == (status.agentOs == "darwin"))
             target.api.action(target.token, action)
             Receipt.CONFIRMED
         } catch (e: CancellationException) {
             if (session === target) mutable.update { it.copy(receipt = Receipt.UNKNOWN) }
             throw e
         } catch (e: Exception) {
-            if (e is IllegalArgumentException || (e is StudioHttpError && e.code in listOf(400, 401, 403))) {
-                Receipt.REJECTED
-            } else Receipt.UNKNOWN
+            receiptForFailure(e)
         }
         if (session === target) mutable.update { it.copy(receipt = receipt) }
         return if (receipt == Receipt.CONFIRMED) Result.success(Unit)
-        else Result.failure(IllegalStateException(receipt.name))
+        else Result.failure(DeliveryFailure(receipt))
     }
 }
+
+internal class DeliveryFailure(val receipt: Receipt) : IllegalStateException(receipt.name)

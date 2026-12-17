@@ -74,6 +74,8 @@ import com.example.deckbridge.studio.StudioHosts
 import com.example.deckbridge.studio.StudioRoute
 import com.example.deckbridge.studio.runDeckSequence
 import com.example.deckbridge.studio.externalAction
+import com.example.deckbridge.studio.DeliveryFailure
+import com.example.deckbridge.studio.Receipt
 import kotlinx.coroutines.flow.collectLatest
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
@@ -1913,6 +1915,11 @@ class DeckBridgeRepositoryImpl(
                 }
             }
             if (result.isFailure) {
+                if (steps != null && result.exceptionOrNull() !is DeliveryFailure &&
+                    studio.connection.value.route != StudioRoute.STANDARD
+                ) {
+                    studio.blocked(if (studio.connection.value.status == null) Receipt.OFFLINE else Receipt.BLOCKED)
+                }
                 _appState.update { it.copy(lastActionFailed = true) }
                 actionFailedClearJob?.cancel()
                 actionFailedClearJob = launch {

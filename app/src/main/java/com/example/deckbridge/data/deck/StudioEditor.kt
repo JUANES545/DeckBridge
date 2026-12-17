@@ -56,19 +56,25 @@ class StudioEditor(val original: DeckMultiPageSurface) {
 }
 
 val studioTemplates = mapOf(
-    "VS Code" to listOf("search", "copy", "paste", "cut", "undo", "redo", "key.enter", "key.escape", "snipping_overlay"),
-    "OBS" to listOf("media.mute", "media.vol_down", "media.vol_up", "snipping_overlay", "show_desktop", "media.play_pause"),
+    "VS Code" to listOf("vscode_palette", "vscode_quick_open", "vscode_sidebar", "search", "copy", "paste", "undo", "redo", "key.escape"),
+    "OBS" to listOf("media.mute", "media.vol_down", "media.vol_up"),
     "Spotify" to listOf("media.prev_track", "media.play_pause", "media.next_track", "media.vol_down", "media.mute", "media.vol_up", "search"),
-    "Discord" to listOf("search", "key.escape", "key.enter", "copy", "paste", "media.mute"),
-    "Premiere" to listOf("undo", "redo", "cut", "copy", "paste", "key.enter", "media.prev_track", "media.play_pause", "media.next_track"),
+    "Discord" to listOf("discord_mute", "discord_deafen", "discord_switch", "search", "key.escape", "key.enter"),
+    "Premiere" to listOf("premiere_cut", "premiere_export", "premiere_save", "undo", "redo", "cut", "copy", "paste", "key.enter"),
     "Games" to listOf("key.escape", "key.enter", "snipping_overlay", "media.vol_down", "media.mute", "media.vol_up"),
 )
 
-fun DeckMultiPageSurface.template(name: String, label: (String) -> String): DeckMultiPageSurface {
+fun DeckMultiPageSurface.template(name: String, obs: Map<String, String> = emptyMap(), label: (String) -> String): DeckMultiPageSurface {
     val choices = studioTemplates.getValue(name)
     val grid = pages.activePage.resizeGrid(3, 3)
+    val hotkeys = if (name == "OBS") obs.entries.take(9) else emptyList()
     val cells = grid.buttons.mapIndexed { i, old ->
-        val id = "deck.intent." + (choices.getOrNull(i) ?: "noop")
+        val hotkey = hotkeys.getOrNull(i)
+        if (hotkey != null) return@mapIndexed DeckGridButtonPersisted(
+            old.id, i, hotkey.value, "OBS", DeckGridActionKind.NOOP, DeckButtonIntent.Noop.intentId,
+            gestures = mapOf("tap" to listOf(com.example.deckbridge.domain.deck.DeckStep("studio.obs_hotkey", hotkeyId = hotkey.key))),
+        )
+        val id = "deck.intent." + (choices.getOrNull(i - hotkeys.size) ?: "noop")
         val kind = when (DeckGridIntentCodec.intentFromId(id, emptyMap())) {
             is DeckButtonIntent.SystemMedia -> DeckGridActionKind.MEDIA
             is DeckButtonIntent.KeyboardChord -> DeckGridActionKind.COMBO

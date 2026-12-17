@@ -62,6 +62,8 @@ internal fun receiptLabel(receipt: Receipt) = stringResource(when (receipt) {
     Receipt.SENDING -> R.string.studio_sending
     Receipt.CONFIRMED -> R.string.studio_confirmed
     Receipt.REJECTED -> R.string.studio_rejected
+    Receipt.OFFLINE -> R.string.studio_offline
+    Receipt.BLOCKED -> R.string.studio_blocked
     Receipt.UNKNOWN -> R.string.studio_unknown
 })
 
@@ -90,6 +92,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
                 // URI and network exceptions can include invitation or credential material.
                 message = when {
                     e.isCertificateDateError() -> context.getString(R.string.studio_tls_date)
+                    e is StudioProtocolError -> context.getString(R.string.studio_incompatible)
                     e is javax.net.ssl.SSLException -> context.getString(R.string.studio_tls_failed)
                     e is java.io.IOException -> error
                     else -> context.getString(studioError(e))
@@ -110,8 +113,15 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-    state.error?.let { Text(if (it == "TLS_DATE") stringResource(R.string.studio_tls_date) else "$error · $it",
-        color = MaterialTheme.colorScheme.error) }
+    state.error?.let {
+        Text(when (it) {
+            "PROTOCOL" -> stringResource(R.string.studio_incompatible)
+            "OFFLINE" -> stringResource(R.string.dash_status_short_offline)
+            "TLS_DATE" -> stringResource(R.string.studio_tls_date)
+            "TLS" -> stringResource(R.string.studio_tls_failed)
+            else -> "$error · $it"
+        }, color = MaterialTheme.colorScheme.error)
+    }
     if (state.route == StudioRoute.LOCKED) Text(stringResource(R.string.studio_locked))
     Text(stringResource(R.string.studio_tls_hint))
     state.hosts.forEach { host ->

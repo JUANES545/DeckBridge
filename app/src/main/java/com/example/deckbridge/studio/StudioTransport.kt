@@ -43,7 +43,8 @@ class StudioInvitation(val host: StudioHost, val invite: String) {
             require(uri.scheme == "deckbridge" && uri.rawAuthority == "studio" && uri.rawPath.isEmpty() && uri.fragment == null)
             val pairs = uri.rawQuery.split('&')
             val query = pairs.associate { it.substringBefore('=') to it.substringAfter('=') }
-            require(pairs.size == 5 && query.keys == setOf("v", "h", "p", "fp", "invite") && query["v"] == "1")
+            require(pairs.size == 5 && query.keys == setOf("v", "h", "p", "fp", "invite"))
+            if (query["v"] != "1") throw StudioProtocolError()
             val invite = query.getValue("invite")
             require(invite.matches(Regex("[a-zA-Z0-9_-]{16,512}")))
             return StudioInvitation(StudioHost(query.getValue("h"), query.getValue("p").toInt(), query.getValue("fp")), invite)
@@ -80,7 +81,8 @@ data class StudioStatus(
 ) {
     companion object {
         fun parse(body: JSONObject, host: StudioHost, latency: Long): StudioStatus {
-            require(body.get("ok") == true && body.get("protocol") == 1 && body.get("host_id") == host.fingerprint)
+            if (body.opt("protocol") != 1) throw StudioProtocolError()
+            require(body.get("ok") == true && body.get("host_id") == host.fingerprint)
             val caps = body.getJSONArray("capabilities")
             val supported = List(caps.length()) { caps.getString(it) }.toSet()
             fun entries(key: String): Map<String, String> {
@@ -88,7 +90,9 @@ data class StudioStatus(
                 require(arr.length() <= 256)
                 return (0 until arr.length()).associate {
                     val item = arr.getJSONObject(it)
-                    item.getString("id") to item.getString("label").take(100)
+                    val id = item.getString("id")
+                    require(id.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+                    id to item.getString("label").take(100)
                 }
             }
             return StudioStatus(
@@ -104,6 +108,8 @@ data class StudioStatus(
 }
 
 class StudioHttpError(val code: Int) : IOException("HTTP $code")
+class StudioProtocolError : IOException("Studio protocol")
+internal class AgentRejected : IOException("Agent rejected action")
 
 internal class StudioTransport(val host: StudioHost) {
     private val trust = PinnedTrust(host)
@@ -154,6 +160,8 @@ internal class StudioTransport(val host: StudioHost) {
         val id = UUID.randomUUID().toString()
         val body = JSONObject().put("id", id).put("action", action)
         val reply = JSONObject(String(requireNotNull(request("action", token, body)), Charsets.UTF_8))
-        check(reply.get("id") == id && reply.get("ok") == true)
+        check(reply.get("id") == id)
+        if (reply.get("ok") == false) throw AgentRejected()
+        check(reply.get("ok") == true)
     }
 }

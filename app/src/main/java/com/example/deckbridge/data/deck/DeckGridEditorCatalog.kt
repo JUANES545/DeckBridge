@@ -42,7 +42,7 @@ object DeckGridEditorCatalog {
         DeckEditorIntentOption(R.string.deck_action_redo, DeckButtonIntent.KeyboardChord.Redo.intentId),
         DeckEditorIntentOption(R.string.deck_action_show_desktop, DeckButtonIntent.KeyboardChord.ShowDesktop.intentId),
         DeckEditorIntentOption(R.string.deck_action_screenshot, DeckButtonIntent.KeyboardChord.SnippingOverlay.intentId),
-    )
+    ) + com.example.deckbridge.domain.model.StudioShortcut.entries.map { DeckEditorIntentOption(it.label, it.intentId) }
 
     val mediaOptions: List<DeckEditorIntentOption> = listOf(
         DeckEditorIntentOption(R.string.grid_edit_media_mute, DeckButtonIntent.SystemMedia.Mute.intentId),

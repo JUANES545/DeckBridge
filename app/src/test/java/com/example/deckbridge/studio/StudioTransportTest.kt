@@ -56,6 +56,25 @@ class StudioTransportTest {
             assertThrows(CertificateException::class.java) {
                 PinnedTrust(target).checkServerTrusted(arrayOf(cert.certificate), "EC")
             }
+
+        }
+    }
+
+    @Test fun offlineAndUnsupportedAreLocalAndNotAgentRejections() {
+        val disconnected = StudioConnection(route = StudioRoute.SECURE, selected = host)
+        val echo = JSONObject().put("type", "test_echo")
+        assertEquals(Receipt.OFFLINE, disconnected.blockReason(echo, null))
+        assertEquals(Receipt.BLOCKED, disconnected.copy(error = "PROTOCOL").blockReason(echo, null))
+        val status = StudioStatus("windows", 12, setOf("test_echo"), null, null, null, null, null, emptyMap(), emptyMap())
+        val online = disconnected.copy(status = status)
+        assertNull(online.blockReason(echo, null))
+        assertEquals(Receipt.BLOCKED, online.blockReason(JSONObject().put("type", "media"), null))
+        assertEquals(Receipt.REJECTED, receiptForFailure(StudioHttpError(403)))
+        assertEquals(Receipt.OFFLINE, receiptForFailure(java.net.ConnectException()))
+        assertEquals(Receipt.UNKNOWN, receiptForFailure(java.net.SocketTimeoutException()))
+        assertEquals(Receipt.UNKNOWN, receiptForFailure(StudioHttpError(409)))
+        assertThrows(StudioProtocolError::class.java) {
+            StudioStatus.parse(JSONObject().put("protocol", 2), host, 1)
         }
     }
 

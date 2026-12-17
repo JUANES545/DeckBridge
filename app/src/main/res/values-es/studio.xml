@@ -1,4 +1,19 @@
 <resources>
+    <string name="studio_palette">Paleta de comandos</string>
+    <string name="studio_quick_open">Apertura rápida</string>
+    <string name="studio_sidebar">Barra lateral</string>
+    <string name="studio_mic">Micrófono</string>
+    <string name="studio_deafen">Ensordecer</string>
+    <string name="studio_switch">Cambio rápido</string>
+    <string name="studio_cut">Añadir corte</string>
+    <string name="studio_export_media">Exportar medios</string>
+    <string name="studio_save_project">Guardar proyecto</string>
+    <string name="studio_focus">Los atajos se envían a la aplicación en primer plano. Revisa sus teclas antes de usarlos.</string>
+    <string name="studio_obs_required">OBS necesita un equipo Studio conectado con atajos de OBS autorizados.</string>
+    <string name="studio_discard_action">Descartar</string>
+    <string name="studio_offline">Sin conexión. No se envió la acción.</string>
+    <string name="studio_blocked">Acción bloqueada en el móvil</string>
+    <string name="studio_incompatible">Protocolo incompatible. Actualiza DeckBridge y el agente para usar Studio v1.</string>
     <string name="studio_muted">Silenciado</string>
     <string name="studio_audible">Con sonido</string>
     <string name="studio_playing">En reproducción</string>
@@ -13,7 +28,7 @@
     <string name="studio_idle">Sin acciones enviadas</string>
     <string name="studio_sending">Enviando…</string>
     <string name="studio_confirmed">Entrega confirmada por el agente</string>
-    <string name="studio_rejected">Acción rechazada</string>
+    <string name="studio_rejected">El agente rechazó la acción</string>
     <string name="studio_unknown">Resultado incierto. Revisa el equipo antes de repetir.</string>
     <string name="studio_host_error">Falló la solicitud de Studio</string>
     <string name="studio_tls_hint">HTTPS por LAN o Tailscale. El equipo elegido sigue activo al reiniciar. No se cambia automáticamente a HTTP.</string>

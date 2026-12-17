@@ -16,6 +16,13 @@ object PlatformActionResolver {
     fun resolve(intent: DeckButtonIntent, platform: HostPlatform): ResolvedAction {
         val p = platform.coerceForDeck()
         return when (intent) {
+            is DeckButtonIntent.KeyboardChord.AppShortcut -> ResolvedAction(
+                intentId = intent.intentId,
+                intentDisplayName = intent.shortcut.name.replace('_', ' '),
+                platform = p,
+                shortcutDisplay = intent.shortcut.keys(p).joinToString("+") { it.replaceFirstChar(Char::uppercase) },
+                kind = ResolvedActionKind.KEY_CHORD,
+            )
             is DeckButtonIntent.KeyboardChord.Copy -> chord(
                 intent = intent,
                 displayName = "Copy",

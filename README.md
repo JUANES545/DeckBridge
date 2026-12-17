@@ -37,6 +37,18 @@ Turn on **Settings → Button vibration** for a short pulse when you tap a butto
 
 Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awake or change automatic host detection. **Diagnostics & logs** shows saved mappings and recent input.
 
+## Studio (development branch)
+
+Open **Settings → Studio**. Select a pad to edit it, hold and drag to swap pads, or copy one to another page. Preview never sends actions. Use **Save** to apply the draft. The physical keypad follows the first nine positions; larger grids add touch controls.
+
+**Profiles** lets you export, share, preview and restore a `.deckbridge` file. Save a named copy before experimenting. The file contains labels, text macros and artwork, so check it before sharing. It excludes computers, pairing credentials, OS permissions and calibration. **Restore previous deck** brings the last pre-save layout into preview.
+
+**Hosts** connects to [DeckBridge Agent](https://github.com/JUANES545/DeckBridgeAgent) over pinned HTTPS on your LAN or Tailscale. Load a Studio invitation file or QR image, or paste the invitation locally. Check the certificate fingerprint on the computer before pairing. Select the paired host to route actions to it. Return to standard connections explicitly to use the older LAN or Mac bridge paths.
+
+To use a profile for a particular foreground app, enable active-app reporting in the agent, bring that app to the foreground and choose a saved profile under **Hosts**. Use **Fetch proposal** to review an MCP configuration. Neither fetching nor previewing it authorizes external steps.
+
+See [Studio file format and controls](docs/studio.md) for the action limits and local approval steps.
+
 **Pads stopped responding?** Check the active computer in Settings and refresh its connection. If the computer changed networks, run discovery again. If the agent no longer recognizes your phone, pair it again.
 
 [Agent setup and permissions](https://github.com/JUANES545/DeckBridgeAgent#readme) · [Android development](docs/android.md) · [Changelog](CHANGELOG.md)

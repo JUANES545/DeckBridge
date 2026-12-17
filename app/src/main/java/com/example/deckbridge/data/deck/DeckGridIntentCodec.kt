@@ -66,7 +66,9 @@ object DeckGridIntentCodec {
         DeckButtonIntent.PageNav.Next.intentId -> DeckButtonIntent.PageNav.Next
         DeckButtonIntent.PageNav.Prev.intentId -> DeckButtonIntent.PageNav.Prev
         DeckButtonIntent.Noop.intentId -> DeckButtonIntent.Noop
-        else -> null
+        else -> com.example.deckbridge.domain.model.StudioShortcut.find(intentId)?.let {
+            DeckButtonIntent.KeyboardChord.AppShortcut(it)
+        }
     }
 
     fun payloadForIntent(intent: DeckButtonIntent): Map<String, String> = when (intent) {

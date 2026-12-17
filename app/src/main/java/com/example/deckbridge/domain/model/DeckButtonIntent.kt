@@ -7,6 +7,10 @@ sealed class DeckButtonIntent {
     abstract val intentId: String
 
     sealed class KeyboardChord : DeckButtonIntent() {
+        data class AppShortcut(val shortcut: StudioShortcut) : KeyboardChord() {
+            override val intentId = shortcut.intentId
+        }
+
         data object Copy : KeyboardChord() {
             override val intentId: String = "deck.intent.copy"
         }
