@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
         (application as DeckBridgeApplication).isMainActivityForeground = true
         // Stop background service — app is visible again.
         DeckBridgeService.stop(this)
+        appRepository().studio.foreground(true)
         appRepository().refreshAttachedKeyboards()
         appRepository().refreshLanDiscoveryOnForeground()
         // BLUETOOTH_CONNECT is needed on API 31+ for keyboard battery level and keep-alive pings.
@@ -118,6 +119,7 @@ class MainActivity : ComponentActivity() {
         // Config changes (rotation, keyboard connect) also trigger onStop/onResume — skip those
         // to avoid the startForegroundService race condition on Samsung Exynos devices.
         if (!isChangingConfigurations) {
+            appRepository().studio.foreground(false)
             (application as DeckBridgeApplication).isMainActivityForeground = false
             DeckBridgeService.start(this)
         }

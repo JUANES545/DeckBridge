@@ -188,7 +188,7 @@ fun HomeScreen(
     val pageSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
-    val showBanner = !bannerDismissed &&
+    val showBanner = state.studioConnection.selected == null && !bannerDismissed &&
         state.hostDeliveryChannel == HostDeliveryChannel.LAN && (
             state.lanServerHost.isBlank() ||
             !state.lanTrustOk ||
@@ -290,7 +290,7 @@ fun HomeScreen(
                                     style = style,
                                     onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
-                                    hostPlatform = state.hostPlatform,
+                                    hostPlatform = state.deliveryPlatform,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 2.dp),
@@ -300,9 +300,9 @@ fun HomeScreen(
                                     chrome = MirrorPanelChrome.Dashboard,
                                     deckHighlight = state.deckHighlight,
                                     onPadCellTapped = onDeckButtonTapped,
-                                    onPadCellLongPress = onDeckButtonLongPress,
+                                    onPadCellLongPress = if (state.automaticProfile == null) onDeckButtonLongPress else null,
                                     onMirrorKnobTouchRotate = onMirrorKnobTouchRotate,
-                                    onMirrorKnobLongPress = onMirrorKnobLongPress,
+                                    onMirrorKnobLongPress = if (state.automaticProfile == null) onMirrorKnobLongPress else null,
                                 )
                             }
                         }
@@ -327,7 +327,7 @@ fun HomeScreen(
                                 pageCount = pageCount,
                                 currentPage = displayedPage,
                                 onPageSelected = { page -> onSetActivePage(page) },
-                                onLongPress = { showPageSheet = true },
+                                onLongPress = { showPageSheet = state.automaticProfile == null },
                                 isVertical = true,
                             )
                         },
@@ -418,7 +418,7 @@ fun HomeScreen(
                                     style = style,
                                     onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
-                                    hostPlatform = state.hostPlatform,
+                                    hostPlatform = state.deliveryPlatform,
                                     modifier = Modifier.fillMaxWidth(),
                                     maxContentWidth = null,
                                     showKnobRoleHints = false,
@@ -426,9 +426,9 @@ fun HomeScreen(
                                     chrome = MirrorPanelChrome.Dashboard,
                                     deckHighlight = state.deckHighlight,
                                     onPadCellTapped = onDeckButtonTapped,
-                                    onPadCellLongPress = onDeckButtonLongPress,
+                                    onPadCellLongPress = if (state.automaticProfile == null) onDeckButtonLongPress else null,
                                     onMirrorKnobTouchRotate = onMirrorKnobTouchRotate,
-                                    onMirrorKnobLongPress = onMirrorKnobLongPress,
+                                    onMirrorKnobLongPress = if (state.automaticProfile == null) onMirrorKnobLongPress else null,
                                 )
                             }
                         }
@@ -438,7 +438,7 @@ fun HomeScreen(
                         pageCount = pageCount,
                         currentPage = displayedPage,
                         onPageSelected = { page -> onSetActivePage(page) },
-                        onLongPress = { showPageSheet = true },
+                        onLongPress = { showPageSheet = state.automaticProfile == null },
                         isVertical = false,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     )

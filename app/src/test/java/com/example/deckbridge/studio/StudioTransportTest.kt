@@ -1,0 +1,73 @@
+package com.example.deckbridge.studio
+
+import com.example.deckbridge.domain.pairing.DeckbridgePairingPayload
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import okio.ByteString.Companion.toByteString
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import java.security.cert.CertificateException
+
+class StudioTransportTest {
+    private val cert = HeldCertificate.Builder().addSubjectAlternativeName("127.0.0.1").build()
+    private val fp = cert.certificate.encoded.toByteString().sha256().hex()
+    private val host = StudioHost("127.0.0.1", 8768, fp)
+    private val invite = "deckbridge://studio?v=1&h=100.64.0.1&p=8768&fp=$fp&invite=${"a".repeat(32)}"
+
+    @Test fun studioInvitesCannotFallBackToLegacyHttp() {
+        assertNull(DeckbridgePairingPayload.parse(invite))
+        assertEquals("100.64.0.1", StudioInvitation.parse(invite).host.address)
+        for (s in listOf(invite + "&h=127.0.0.1", invite.replace("v=1", "v=2"),
+            invite.replace(fp, "wrong"), invite.replace("100.64.0.1", "example.org"))) {
+            assertTrue(runCatching { StudioInvitation.parse(s) }.isFailure)
+        }
+    }
+
+    @Test fun certificateAndIpMustBothMatch() {
+        PinnedTrust(host).checkServerTrusted(arrayOf(cert.certificate), "EC")
+        for (target in listOf(host.copy(fingerprint = "0".repeat(64)), host.copy(address = "127.0.0.2"))) {
+            assertThrows(CertificateException::class.java) {
+                PinnedTrust(target).checkServerTrusted(arrayOf(cert.certificate), "EC")
+            }
+        }
+    }
+
+    @Test fun encryptedEchoRequiresMatchingReceiptAndDoesNotFollowRedirects() = runBlocking {
+        val tls = HandshakeCertificates.Builder().heldCertificate(cert).build()
+        MockWebServer().use { server ->
+            server.useHttps(tls.sslSocketFactory(), false)
+            var attempts = 0
+            val token = "synthetic-test-token"
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val response = MockResponse()
+                    return when (request.path) {
+                        "/studio/v1/pair" -> response.setBody("""{"ok":true,"host_id":"$fp","token":"$token"}""")
+                        "/studio/v1/action" -> {
+                            val id = JSONObject(request.body.readUtf8()).getString("id")
+                            if (++attempts == 1) response.setBody("""{"ok":true,"id":"$id"}""")
+                            else response.setBody("""{"ok":true,"id":"wrong"}""")
+                        }
+                        "/studio/v1/config" -> response.setResponseCode(302).addHeader("Location", "/other")
+                        else -> response.setResponseCode(404)
+                    }
+                }
+            }
+            val api = StudioTransport(host.copy(port = server.port))
+            assertEquals(token, api.pair("test-invitation", "device"))
+            val echo = JSONObject().put("type", "test_echo")
+            api.action(token, echo)
+            assertTrue(runCatching { api.action(token, echo) }.isFailure)
+            assertTrue(runCatching { api.config(token) }.isFailure)
+            assertEquals(4, server.requestCount)
+            assertNull(server.takeRequest().getHeader("Authorization"))
+            repeat(3) { assertEquals("Bearer $token", server.takeRequest().getHeader("Authorization")) }
+        }
+    }
+}

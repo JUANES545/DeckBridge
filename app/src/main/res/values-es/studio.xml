@@ -1,4 +1,27 @@
 <resources>
+    <string name="studio_hosts">Equipos</string>
+    <string name="studio_idle">Sin acciones enviadas</string>
+    <string name="studio_sending">Enviando…</string>
+    <string name="studio_confirmed">Entrega confirmada por el agente</string>
+    <string name="studio_rejected">Acción rechazada</string>
+    <string name="studio_unknown">Resultado incierto. Revisa el equipo antes de repetir.</string>
+    <string name="studio_host_error">Falló la solicitud de Studio</string>
+    <string name="studio_tls_hint">HTTPS por LAN o Tailscale. Empareja y elige una dirección para enviar los controles. La selección solo dura esta sesión.</string>
+    <string name="studio_forget">Olvidar</string>
+    <string name="studio_legacy">Volver a las conexiones habituales</string>
+    <string name="studio_volume">Volumen</string>
+    <string name="studio_echo">Probar entrega</string>
+    <string name="studio_apps">Abrir una aplicación permitida</string>
+    <string name="studio_obs">Ejecutar un atajo permitido de OBS</string>
+    <string name="studio_auto">Aplicación activa: %1$s. Elige un perfil guardado para usarlo mientras esté activa.</string>
+    <string name="studio_mcp_hint">Solicita el perfil propuesto por MCP. Revísalo antes de guardar. La importación no ejecuta acciones.</string>
+    <string name="studio_mcp">Obtener propuesta</string>
+    <string name="studio_no_config">No hay propuestas pendientes</string>
+    <string name="studio_invite">URI de invitación de Studio</string>
+    <string name="studio_file">Archivo de invitación</string>
+    <string name="studio_qr">Imagen QR</string>
+    <string name="studio_review">Revisar</string>
+    <string name="studio_pin">Comprueba la huella SHA-256 en el equipo antes de emparejar:\n%1$s</string>
     <string name="studio_error">No se aplicaron los cambios. Revisa el archivo, el nombre y el tamaño.</string>
     <string name="studio_exported">Perfil exportado</string>
     <string name="studio_edit">Editar</string>

@@ -1,6 +1,7 @@
 package com.example.deckbridge.ui.home
 
 import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.ui.studio.receiptLabel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -243,6 +244,20 @@ private fun ConnectionStatusPill(
     compact: Boolean = false,
 ) {
     val channel = state.hostDeliveryChannel
+    val studio = state.studioConnection
+    if (studio.selected != null) {
+        val status = studio.status
+        val text = if (status == null) studio.error ?: stringResource(R.string.dash_status_short_waiting)
+            else "${status.latencyMs} ms · ${status.volume?.let { "$it%" } ?: "—"}"
+        val receipt = receiptLabel(studio.receipt)
+        Column(Modifier.semantics { contentDescription = "${studio.selected.address}, $text, $receipt" }) {
+            Text(if (compact) "TLS" else state.automaticProfile ?: studio.selected.address,
+                color = if (status == null) Color(0xFFFFB020) else Color(0xFF2EE6A0), style = MaterialTheme.typography.labelSmall)
+            Text(text, color = Color.White, style = MaterialTheme.typography.labelSmall)
+            if (!compact) Text(receipt, color = Color.White, style = MaterialTheme.typography.labelSmall)
+        }
+        return
+    }
     val lan = channel == HostDeliveryChannel.LAN
     val macBridge = channel == HostDeliveryChannel.MAC_BRIDGE
     val hostBlank = state.lanServerHost.isBlank()

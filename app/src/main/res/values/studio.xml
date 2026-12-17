@@ -1,4 +1,27 @@
 <resources>
+    <string name="studio_hosts">Hosts</string>
+    <string name="studio_idle">No action sent</string>
+    <string name="studio_sending">Sending…</string>
+    <string name="studio_confirmed">Agent confirmed delivery</string>
+    <string name="studio_rejected">Action rejected</string>
+    <string name="studio_unknown">Outcome unknown. Check the host before repeating.</string>
+    <string name="studio_host_error">Studio request failed</string>
+    <string name="studio_tls_hint">HTTPS over LAN or Tailscale. Pair, then select an address to route controls there. This choice lasts for this session only.</string>
+    <string name="studio_forget">Forget</string>
+    <string name="studio_legacy">Return to standard connections</string>
+    <string name="studio_volume">Volume</string>
+    <string name="studio_echo">Test delivery</string>
+    <string name="studio_apps">Launch an allowed app</string>
+    <string name="studio_obs">Run an allowed OBS shortcut</string>
+    <string name="studio_auto">Active app: %1$s. Select a saved profile to use while this app is active.</string>
+    <string name="studio_mcp_hint">Request a profile proposed through MCP. Review it before saving. No actions run on import.</string>
+    <string name="studio_mcp">Fetch proposal</string>
+    <string name="studio_no_config">No pending proposal</string>
+    <string name="studio_invite">Studio invitation URI</string>
+    <string name="studio_file">Invitation file</string>
+    <string name="studio_qr">QR image</string>
+    <string name="studio_review">Review</string>
+    <string name="studio_pin">Check the SHA-256 fingerprint on your computer before pairing:\n%1$s</string>
     <string name="studio_error">Could not apply changes. Check the file, profile name and size.</string>
     <string name="studio_exported">Profile exported</string>
     <string name="studio_edit">Edit</string>

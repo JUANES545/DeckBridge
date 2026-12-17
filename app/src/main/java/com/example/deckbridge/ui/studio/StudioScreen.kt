@@ -95,7 +95,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
             candidate = withContext(Dispatchers.IO) {
-                DeckPackage.decode(DeckPackage.read(requireNotNull(context.contentResolver.openInputStream(uri))))
+                DeckPackage.decodeForAndroid(DeckPackage.read(requireNotNull(context.contentResolver.openInputStream(uri))))
             }
         }
     }
@@ -152,11 +152,14 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
         ) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(R.string.studio_edit, R.string.studio_style, R.string.studio_profiles).forEachIndexed { i, label ->
+                listOf(R.string.studio_edit, R.string.studio_style, R.string.studio_profiles, R.string.studio_hosts).forEachIndexed { i, label ->
                     FilterChip(tab == i, touchClick { tab = i }, label = { Text(stringResource(label)) })
                 }
             }
-            if (tab != 2) {
+            if (tab == 3) {
+                StudioHostsPanel(repository.studio, profiles.keys) { candidate = it }
+            }
+            if (tab < 2) {
                 Text(stringResource(R.string.studio_edit_hint), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     deck.pages.pages.forEachIndexed { i, grid ->
@@ -229,7 +232,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 }
                 profiles.forEach { (name, json) ->
                     OutlinedButton(onClick = touchClick {
-                        runTask { candidate = withContext(Dispatchers.Default) { DeckPackage.decode(json.toByteArray()) } }
+                        runTask { candidate = withContext(Dispatchers.Default) { DeckPackage.decodeForAndroid(json.toByteArray()) } }
                     }) { Text(name) }
                 }
                 Text(stringResource(R.string.studio_templates), style = MaterialTheme.typography.titleMedium)

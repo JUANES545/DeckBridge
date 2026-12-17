@@ -30,6 +30,20 @@ class DeckPackageTest {
             val resized = deck.copy(pages = DeckPagesPersisted(listOf(grid.resizeGrid(width, height)), 0))
             assertEquals(resized, DeckPackage.decode(DeckPackage.encode(resized)))
         }
+
+        @Test fun agentProfilesRoundTripIncludingPngGestureAndUnnamedPage() {
+            for (name in listOf("Media.deckbridge", "studio-roundtrip.deckbridge")) {
+                val bytes = DeckPackage.read(requireNotNull(javaClass.getResourceAsStream("/$name")))
+                val imported = DeckPackage.decode(bytes)
+                val exported = DeckPackage.encode(imported)
+                assertEquals(imported, DeckPackage.decode(exported))
+                if (name.startsWith("studio")) {
+                    assertNotNull(imported.style.image)
+                    assertEquals("deck.intent.media.next_track", imported.pages.activePage.buttons.single()
+                        .gestures.getValue("double").single().intentId)
+                }
+            }
+        }
     }
 
     @Test fun rejectUnknownFieldsBadTypesAndMalformedProfiles() {

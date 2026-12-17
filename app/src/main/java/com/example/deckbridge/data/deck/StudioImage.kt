@@ -12,6 +12,8 @@ import okio.ByteString.Companion.toByteString
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
 
 /** Store only scaled pixels. SVG support is deliberately limited to solid, filled paths. */
 object StudioImage {
@@ -50,8 +52,29 @@ object StudioImage {
         require(value.startsWith(PREFIX))
         val bytes = requireNotNull(value.removePrefix(PREFIX).decodeBase64()).toByteArray()
         require(bytes.size <= DeckPackage.LIMIT / 2)
-        bounds(bytes, maxSide)
-        requireNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size)).recycle()
+        require(bytes.isPng())
+        val buffer = ByteBuffer.wrap(bytes)
+        buffer.position(8)
+        var data = false
+        var end = false
+        while (buffer.remaining() >= 12 && !end) {
+            val length = buffer.int
+            require(length in 0..buffer.remaining() - 8)
+            val start = buffer.position()
+            val type = String(bytes, start, 4, Charsets.US_ASCII)
+            if (start == 12) {
+                require(type == "IHDR" && length == 13)
+                require(buffer.getInt(start + 4) in 1..maxSide && buffer.getInt(start + 8) in 1..maxSide)
+            } else when (type) {
+                "IDAT" -> data = true
+                "IEND" -> end = length == 0
+                "PLTE", "tRNS", "sRGB", "gAMA", "cHRM", "pHYs", "sBIT" -> Unit
+                else -> error("Unsupported PNG metadata")
+            }
+            buffer.position(start + length + 4)
+            require(CRC32().apply { update(bytes, start, length + 4) }.value.toInt() == buffer.int)
+        }
+        require(data && end && !buffer.hasRemaining())
     }
 
     fun bitmap(value: String): Bitmap {

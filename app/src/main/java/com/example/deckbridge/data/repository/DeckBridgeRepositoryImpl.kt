@@ -69,6 +69,9 @@ import com.example.deckbridge.data.preferences.writePersistedHostPlatform
 import com.example.deckbridge.domain.PlatformActionResolver
 import com.example.deckbridge.data.deck.DeckGridIntentCodec
 import com.example.deckbridge.data.deck.DeckPackage
+import com.example.deckbridge.data.preferences.profileLibrary
+import com.example.deckbridge.studio.StudioHosts
+import kotlinx.coroutines.flow.collectLatest
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
@@ -178,9 +181,17 @@ class DeckBridgeRepositoryImpl(
     private val dataStore: DataStore<Preferences>,
 ) : DeckBridgeRepository {
 
-    private val actionDispatcher: ActionDispatcher = hostDeliveryRouter
-
     private val app = appContext.applicationContext
+    override val studio = StudioHosts(app, externalScope)
+    private val actionDispatcher: ActionDispatcher
+        get() = if (studio.connection.value.selected != null) studio else hostDeliveryRouter
+    private val dashboardVisible = MutableStateFlow(false)
+    private var baseDeck: DeckMultiPageSurface? = null
+
+    override fun showStudioDashboard(visible: Boolean) {
+        dashboardVisible.value = visible
+        if (!visible && _appState.value.automaticProfile != null) baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
+    }
     private val res = app.resources
 
     private val inputManager: InputManager =
@@ -252,6 +263,31 @@ class DeckBridgeRepositoryImpl(
     }
 
     init {
+        externalScope.launch {
+            studio.connection.collect { connection ->
+                _appState.update { it.copy(studioConnection = connection) }
+            }
+        }
+        externalScope.launch {
+            combine(studio.connection, dashboardVisible) { connection, visible ->
+                val appId = connection.status?.activeApp
+                if (visible && appId != null) connection.bindings[appId] else null
+            }.distinctUntilChanged().collectLatest { name ->
+                if (name == null) {
+                    if (_appState.value.automaticProfile != null) baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
+                } else {
+                    val profile = withContext(Dispatchers.IO) {
+                        dataStore.profileLibrary()[name]?.let { DeckPackage.decode(it.toByteArray()) }
+                    }
+                    if (profile != null && dashboardVisible.value) {
+                        applyMultiPageSurfaceToAppState(profile, name)
+                    } else {
+                        baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
+                        DeckBridgeLog.state("Studio profile unavailable")
+                    }
+                }
+            }
+        }
         hardwareBridge.setDeckKnobsLayout(_appState.value.deckKnobs)
         inputManager.registerInputDeviceListener(inputDeviceListener, mainHandler)
 
@@ -619,7 +655,7 @@ class DeckBridgeRepositoryImpl(
             return
         }
         val snapshot = _appState.value
-        val resolved = PlatformActionResolver.resolve(intent, snapshot.hostPlatform)
+        val resolved = PlatformActionResolver.resolve(intent, snapshot.deliveryPlatform)
         val button = snapshot.macroButtons.find { it.intent == intent }
         DeckBridgeLog.knob(
             "match=$interactionKind idx=${knobIndexForLog ?: motionKnobIndex} " +
@@ -1807,7 +1843,7 @@ class DeckBridgeRepositoryImpl(
         val steps = if (source == ButtonTriggerSource.TOUCH) snapshot.studioDeck?.pages?.pages
             ?.getOrNull(snapshot.activeDeckPageIndex)?.buttons?.find { it.id == buttonId }?.gestures?.get(gesture) else null
         if (steps == null && gesture != "tap") return
-        val resolved = PlatformActionResolver.resolve(button.intent, snapshot.hostPlatform)
+        val resolved = PlatformActionResolver.resolve(button.intent, snapshot.deliveryPlatform)
 
         DeckBridgeLog.ui(
             "deckTile id=$buttonId source=$source gesture=$gesture",
@@ -1859,11 +1895,13 @@ class DeckBridgeRepositoryImpl(
                     for (step in steps) {
                         delay(step.waitMs.toLong())
                         val live = _appState.value
-                        check(live.studioDeck == snapshot.studioDeck && live.hostPlatform == snapshot.hostPlatform &&
+                        check(live.studioDeck == snapshot.studioDeck && live.deliveryPlatform == snapshot.deliveryPlatform &&
+                            live.studioConnection.selected == snapshot.studioConnection.selected &&
+                            studio.connection.value.selected == snapshot.studioConnection.selected &&
                             live.lanServerHost == snapshot.lanServerHost && live.lanServerPort == snapshot.lanServerPort &&
                             live.hostDeliveryChannel == snapshot.hostDeliveryChannel)
                         val intent = requireNotNull(DeckGridIntentCodec.intentFromId(step.intentId, emptyMap()))
-                        actionDispatcher.dispatch(PlatformActionResolver.resolve(intent, snapshot.hostPlatform)).getOrThrow()
+                        actionDispatcher.dispatch(PlatformActionResolver.resolve(intent, snapshot.deliveryPlatform)).getOrThrow()
                     }
                 }
             }
@@ -2137,16 +2175,17 @@ class DeckBridgeRepositoryImpl(
         withContext(Dispatchers.IO) {
             val raw = requireNotNull(dataStore.readDeckPagesLayoutJson())
             check(DeckGridLayoutJson.decodeMultiPage(raw, res) == original) { "Deck changed" }
-            val validated = com.example.deckbridge.data.deck.DeckPackage.run { decode(encode(edited)) }
+            val validated = DeckPackage.run { decodeForAndroid(encode(edited)) }
             dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(validated), raw, restore)
             applyMultiPageSurfaceToAppState(validated)
         }
     }
 
-    private fun applyMultiPageSurfaceToAppState(surface: DeckMultiPageSurface) {
+    private fun applyMultiPageSurfaceToAppState(surface: DeckMultiPageSurface, automatic: String? = null) {
+        if (automatic == null) baseDeck = surface
         hardwareBridge.setDeckKnobsLayout(surface.knobs)
         val prev = _appState.value
-        val host = prev.hostPlatform
+        val host = prev.deliveryPlatform
         val audioPageEnabled = prev.audioPageEnabled
         val activeGrid = surface.pages.activePage
         val userPages = surface.pages.pages.map { grid ->
@@ -2163,6 +2202,7 @@ class DeckBridgeRepositoryImpl(
         _appState.update { s ->
             s.copy(
                 studioDeck = surface,
+                automaticProfile = automatic,
                 macroButtons = userPages[surface.pages.activePageIndex],
                 physicalBindingsPreview = bindings,
                 deckKnobs = surface.knobs,
@@ -2361,6 +2401,16 @@ class DeckBridgeRepositoryImpl(
     }
 
     override suspend fun setActiveDeckPage(index: Int) {
+        val snap = _appState.value
+        if (snap.automaticProfile != null && snap.studioDeck != null) {
+            val surface = snap.studioDeck
+            if (index in surface.pages.pages.indices) {
+                applyMultiPageSurfaceToAppState(surface.copy(pages = surface.pages.copy(activePageIndex = index)), snap.automaticProfile)
+            } else if (snap.audioPageEnabled && index == surface.pages.pages.size) {
+                _appState.update { it.copy(activeDeckPageIndex = index) }
+            }
+            return
+        }
         withContext(Dispatchers.IO) {
             val raw = dataStore.readDeckPagesLayoutJson() ?: return@withContext
             val surface = DeckGridLayoutJson.decodeMultiPage(raw, res) ?: return@withContext

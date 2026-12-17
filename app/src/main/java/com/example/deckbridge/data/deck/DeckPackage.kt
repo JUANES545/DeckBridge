@@ -97,6 +97,15 @@ object DeckPackage {
         return surface
     }
 
+    fun decodeForAndroid(bytes: ByteArray): DeckMultiPageSurface = decode(bytes).also { deck ->
+        deck.style.image?.let { StudioImage.bitmap(it).recycle() }
+        deck.pages.pages.forEach { grid ->
+            grid.buttons.forEach { button ->
+                button.iconToken?.takeIf { it.startsWith(StudioImage.PREFIX) }?.let { StudioImage.bitmap(it).recycle() }
+            }
+        }
+    }
+
     private fun sameJson(a: Any, b: Any): Boolean = when {
         a is JSONObject && b is JSONObject -> a.length() == b.length() &&
             a.keys().asSequence().all { b.has(it) && sameJson(a.get(it), b.get(it)) }

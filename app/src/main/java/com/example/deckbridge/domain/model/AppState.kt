@@ -70,6 +70,8 @@ data class AppState(
     val keepKeyboardAwake: Boolean = false,
     val buttonFeedback: Boolean = false,
     val studioDeck: com.example.deckbridge.domain.deck.DeckMultiPageSurface? = null,
+    val studioConnection: com.example.deckbridge.studio.StudioConnection = com.example.deckbridge.studio.StudioConnection(),
+    val automaticProfile: String? = null,
     /**
      * When true a synthetic "Audio Outputs" page is appended as the last entry in [deckPages].
      * Set to false permanently when the user removes it via the page manager.
@@ -78,6 +80,12 @@ data class AppState(
 ) {
     val shouldKeepKeyboardAwake: Boolean
         get() = physicalKeyboard.needsKeepAlive(keepKeyboardAwake)
+
+    val deliveryPlatform: HostPlatform get() = when (studioConnection.status?.agentOs) {
+        "darwin" -> HostPlatform.MAC
+        "windows" -> HostPlatform.WINDOWS
+        else -> hostPlatform
+    }
 
     // ── Active slot ──────────────────────────────────────────────────────────
     val activeSlot: PlatformSlotState get() = when (hostPlatform.coerceForDeckData()) {

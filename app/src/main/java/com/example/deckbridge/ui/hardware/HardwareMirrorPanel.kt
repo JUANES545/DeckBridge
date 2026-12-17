@@ -935,12 +935,12 @@ private fun PadKeyTile(
             .scale(scale)
             .then(
                 when {
-                    onDeckTapped != null && onDeckLongPress != null -> {
+                    onDeckTapped != null && (onDeckLongPress != null || onDoubleTap != null) -> {
                         Modifier.combinedClickable(
                             interactionSource = interaction,
                             indication = ripple(bounded = true),
                             onClick = touchClick(onDeckTapped),
-                            onLongClick = touchClick(onDeckLongPress),
+                            onLongClick = onDeckLongPress?.let { touchClick(it) },
                             onDoubleClick = onDoubleTap?.let { touchClick(it) },
                         )
                     }

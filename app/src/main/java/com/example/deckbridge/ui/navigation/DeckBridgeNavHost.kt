@@ -2,6 +2,7 @@ package com.example.deckbridge.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -85,6 +86,10 @@ fun DeckBridgeNavHost(
         modifier = modifier,
     ) {
         composable(DeckBridgeDestinations.HOME) {
+            LifecycleResumeEffect(repository) {
+                repository.showStudioDashboard(true)
+                onPauseOrDispose { repository.showStudioDashboard(false) }
+            }
             val viewModel: MainViewModel = viewModel(factory = MainViewModel.factory(repository, updateManager))
             val state by viewModel.state.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()

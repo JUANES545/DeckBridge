@@ -68,6 +68,8 @@ object DeckbridgePairingPayload {
     private fun tryParseUri(s: String): Bootstrap? {
         val uri = runCatching { URI(s) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
+        if (scheme == "deckbridge" && !uri.host.equals("pair", ignoreCase = true)) return null
+        if (qIsStudio(uri.rawQuery)) return null
         if (scheme != "deckbridge" && scheme != "http" && scheme != "https") return null
         val rawQuery = uri.rawQuery ?: uri.query ?: return null
         val q = parseQueryParams(rawQuery)
@@ -99,6 +101,10 @@ object DeckbridgePairingPayload {
     }
 
     private val ipv4WithOptionalPort = Regex("""^(\d{1,3}(?:\.\d{1,3}){3})(?::(\d+))?$""")
+
+    private fun qIsStudio(raw: String?) = raw != null && raw.split('&').any {
+        it.substringBefore('=').lowercase() in setOf("fp", "invite")
+    }
 
     private fun tryParseIpv4(s: String): Bootstrap? {
         val m = ipv4WithOptionalPort.matchEntire(s) ?: return null

@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.StateFlow
  */
 interface DeckBridgeRepository {
     val appState: StateFlow<AppState>
+    val studio: com.example.deckbridge.studio.StudioHosts
+    fun showStudioDashboard(visible: Boolean)
 
     /**
      * First-launch onboarding: `null` until read from DataStore, then `false` = show flow, `true` = skip.
