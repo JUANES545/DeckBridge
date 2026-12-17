@@ -1,7 +1,7 @@
 package com.example.deckbridge.data.repository
 
 import android.Manifest
-import android.annotation.SuppressLint
+import android.bluetooth.BluetoothGattCharacteristic
 import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.input.InputManager
@@ -116,6 +116,7 @@ import com.example.deckbridge.lan.LanPairingSessionCreated
 import com.example.deckbridge.lan.LanPairingSessionStatus
 import com.example.deckbridge.logging.DeckBridgeLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -130,6 +131,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -205,7 +207,6 @@ class DeckBridgeRepositoryImpl(
     private var macBridgeStateJob: Job? = null
     private var keyboardBatteryJob: Job? = null
     private var keepKeyboardAliveJob: Job? = null
-    @Volatile private var keepAliveGatt: android.bluetooth.BluetoothGatt? = null
     private var winHealthRetryJob: Job? = null
     private var macHealthRetryJob: Job? = null
     private var actionFailedClearJob: Job? = null
@@ -985,19 +986,22 @@ class DeckBridgeRepositoryImpl(
      *
      * This is best-effort: if the keyboard firmware only reacts to HID reports this won't help.
      */
-    @Suppress("DiscouragedPrivateApi", "UNCHECKED_CAST")
     private fun startKeepAlive() {
         keepKeyboardAliveJob = externalScope.launch {
             DeckBridgeLog.state("keepAlive: starting GATT keep-alive loop")
             while (isActive && _appState.value.keepKeyboardAwake) {
+                if (app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    DeckBridgeLog.state("keepAlive: Bluetooth permission revoked")
+                    break
+                }
                 val device = findConnectedKeyboardBtDevice()
                 if (device == null) {
                     DeckBridgeLog.state("keepAlive: no BT keyboard found, retrying in 10s")
                     delay(10_000)
                     continue
                 }
-                val connected = kotlinx.coroutines.CompletableDeferred<Boolean>()
-                var battChar: android.bluetooth.BluetoothGattCharacteristic? = null
+                val battery = CompletableDeferred<BluetoothGattCharacteristic?>()
+                val disconnected = CompletableDeferred<Unit>()
 
                 val callback = object : android.bluetooth.BluetoothGattCallback() {
                     override fun onConnectionStateChange(
@@ -1008,21 +1012,26 @@ class DeckBridgeRepositoryImpl(
                         when (newState) {
                             android.bluetooth.BluetoothProfile.STATE_CONNECTED -> {
                                 DeckBridgeLog.state("keepAlive: GATT connected, requesting HIGH priority")
-                                gatt.requestConnectionPriority(android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH)
-                                gatt.discoverServices()
+                                try {
+                                    gatt.requestConnectionPriority(android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH)
+                                    if (!gatt.discoverServices()) battery.complete(null)
+                                } catch (e: SecurityException) {
+                                    battery.completeExceptionally(e)
+                                }
                             }
                             android.bluetooth.BluetoothProfile.STATE_DISCONNECTED -> {
                                 DeckBridgeLog.state("keepAlive: GATT disconnected")
-                                connected.complete(false)
+                                battery.complete(null)
+                                disconnected.complete(Unit)
                             }
                         }
                     }
 
                     override fun onServicesDiscovered(gatt: android.bluetooth.BluetoothGatt, status: Int) {
-                        val svc = gatt.getService(BATTERY_SERVICE_UUID)
-                        battChar = svc?.getCharacteristic(BATTERY_LEVEL_CHAR_UUID)
-                        DeckBridgeLog.state("keepAlive: services discovered battChar=${battChar != null}")
-                        connected.complete(battChar != null)
+                        val service = if (status == android.bluetooth.BluetoothGatt.GATT_SUCCESS) {
+                            gatt.getService(BATTERY_SERVICE_UUID)
+                        } else null
+                        battery.complete(service?.getCharacteristic(BATTERY_LEVEL_CHAR_UUID))
                     }
 
                     override fun onCharacteristicRead(
@@ -1044,44 +1053,32 @@ class DeckBridgeRepositoryImpl(
                         characteristic: android.bluetooth.BluetoothGattCharacteristic,
                         status: Int,
                     ) {
-                        val value = characteristic.value ?: return
-                        if (status == android.bluetooth.BluetoothGatt.GATT_SUCCESS && value.isNotEmpty()) {
-                            val lvl = value[0].toInt() and 0xFF
-                            DeckBridgeLog.state("keepAlive: ping ok battery=$lvl% (compat)")
-                            _appState.update { it.copy(physicalKeyboard = it.physicalKeyboard.copy(batteryLevel = lvl)) }
+                        onCharacteristicRead(gatt, characteristic, characteristic.value ?: return, status)
+                    }
+                }
+
+                try {
+                    val gatt = device.connectGatt(app, false, callback, android.bluetooth.BluetoothDevice.TRANSPORT_LE)
+                    try {
+                        val characteristic = if (gatt != null) withTimeoutOrNull(15_000) { battery.await() } else null
+                        if (gatt != null && characteristic != null) {
+                            while (isActive && _appState.value.keepKeyboardAwake &&
+                                _appState.value.physicalKeyboard.state == PhysicalKeyboardConnectionState.CONNECTED
+                            ) {
+                                val lost = withTimeoutOrNull(KEEP_ALIVE_PING_INTERVAL_MS) { disconnected.await() }
+                                if (lost != null || !gatt.readCharacteristic(characteristic)) break
+                            }
                         }
+                    } finally {
+                        gatt?.close()
                     }
+                } catch (e: SecurityException) {
+                    DeckBridgeLog.state("keepAlive: Bluetooth access denied, stopping")
+                    break
                 }
-
-                val gatt = device.connectGatt(app, false, callback, android.bluetooth.BluetoothDevice.TRANSPORT_LE)
-                keepAliveGatt = gatt
-
-                val success = kotlinx.coroutines.withTimeoutOrNull(15_000) { connected.await() } ?: false
-                if (!success) {
-                    DeckBridgeLog.state("keepAlive: GATT connect failed/timeout, retrying in 15s")
-                    gatt.close()
-                    keepAliveGatt = null
-                    delay(15_000)
-                    continue
-                }
-
-                // Ping loop: read battery characteristic periodically
-                while (isActive && _appState.value.keepKeyboardAwake &&
-                    _appState.value.physicalKeyboard.state == PhysicalKeyboardConnectionState.CONNECTED
-                ) {
-                    delay(KEEP_ALIVE_PING_INTERVAL_MS)
-                    battChar?.let {
-                        DeckBridgeLog.state("keepAlive: sending ping read")
-                        gatt.readCharacteristic(it)
-                    }
-                }
-
-                DeckBridgeLog.state("keepAlive: exiting ping loop, disconnecting GATT")
-                gatt.disconnect()
-                delay(500)
-                gatt.close()
-                keepAliveGatt = null
-                break
+                if (_appState.value.physicalKeyboard.state != PhysicalKeyboardConnectionState.CONNECTED) break
+                DeckBridgeLog.state("keepAlive: GATT unavailable, retrying in 15s")
+                delay(15_000)
             }
             DeckBridgeLog.state("keepAlive: job ended")
         }
@@ -1091,11 +1088,6 @@ class DeckBridgeRepositoryImpl(
         DeckBridgeLog.state("keepAlive: stopping")
         keepKeyboardAliveJob?.cancel()
         keepKeyboardAliveJob = null
-        keepAliveGatt?.let {
-            try { it.disconnect() } catch (_: Exception) {}
-            try { it.close() } catch (_: Exception) {}
-        }
-        keepAliveGatt = null
     }
 
     private fun findConnectedKeyboardBtDevice(): android.bluetooth.BluetoothDevice? {
@@ -1103,14 +1095,11 @@ class DeckBridgeRepositoryImpl(
             val manager = app.getSystemService(android.bluetooth.BluetoothManager::class.java)
                 ?: return null
             val adapter = manager.adapter ?: return null
-            // BLUETOOTH_CONNECT is verified by maybeStartKeepAlive before we reach here.
-            @SuppressLint("MissingPermission")
             val bonded = adapter.bondedDevices ?: return null
 
             // Primary strategy: match by the keyboard name already known from InputDevice scanning.
             val keyboardName = _appState.value.physicalKeyboard.deviceName
             if (!keyboardName.isNullOrBlank()) {
-                @SuppressLint("MissingPermission")
                 val byName = bonded.firstOrNull { it.name?.equals(keyboardName, ignoreCase = true) == true }
                 if (byName != null) {
                     DeckBridgeLog.state("findConnectedKeyboardBtDevice: matched by name=\"$keyboardName\"")
@@ -1129,7 +1118,6 @@ class DeckBridgeRepositoryImpl(
                     lvl >= 0
                 }
                 if (byBattery != null) {
-                    @SuppressLint("MissingPermission")
                     val name = byBattery.name
                     DeckBridgeLog.state("findConnectedKeyboardBtDevice: matched by battery level, name=\"$name\"")
                     return byBattery
@@ -1138,8 +1126,8 @@ class DeckBridgeRepositoryImpl(
 
             DeckBridgeLog.state("findConnectedKeyboardBtDevice: no match found (bonded=${bonded.size})")
             null
-        } catch (e: Exception) {
-            DeckBridgeLog.state("findConnectedKeyboardBtDevice failed: ${e.message}")
+        } catch (e: SecurityException) {
+            DeckBridgeLog.state("findConnectedKeyboardBtDevice denied: ${e.message}")
             null
         }
     }
@@ -1321,30 +1309,26 @@ class DeckBridgeRepositoryImpl(
 
     private suspend fun applyLanHealthSuccess(result: LanHealthResult, platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
-        onLanHealthRecovered(p)
         val persisted = dataStore.readLanPairTokenForPlatform(p).trim().isNotEmpty()
         if (result.pairTokenValid == false && persisted) {
             DeckBridgeLog.lan("LAN /health: pair_token_valid=false with persisted token slot=$p → clearing trust")
             invalidateLanLinkTrustAndResetGate(app.getString(R.string.lan_trust_invalid_summary), p)
+            onLanHealthRecovered(p)
             return
         }
-        val trustOk = when {
-            !persisted -> true
-            result.pairTokenValid == true -> true
-            result.pairTokenValid == false -> false
-            else -> true
-        }
+        // The retry job may itself be reporting success. Cancel only after suspending reads.
+        onLanHealthRecovered(p)
         _appState.updateSlotForPlatform(p) {
             copy(
                 healthOk = true,
                 healthDetail = null,
                 pairActive = persisted,
                 pairTokenValid = result.pairTokenValid,
-                trustOk = trustOk,
+                trustOk = true,
             )
         }
         DeckBridgeLog.lan(
-            "LAN health OK slot=$p ${clientForPlatform(p).baseUrlOrNull()} pairTokenValid=${result.pairTokenValid} persisted=$persisted trustOk=$trustOk",
+            "LAN health OK slot=$p ${clientForPlatform(p).baseUrlOrNull()} pairTokenValid=${result.pairTokenValid} persisted=$persisted",
         )
     }
 

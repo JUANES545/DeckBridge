@@ -113,10 +113,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onPause() {
-        super.onPause()
-    }
-
     override fun onStop() {
         SessionFileLog.flush()
         // Only start the background service when the app truly leaves the foreground.
@@ -129,6 +125,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
 
+    // Public Activity callback. AndroidX marks its intermediate core implementation restricted.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         appRepository().notifyKeyEvent(event)
         return super.dispatchKeyEvent(event)

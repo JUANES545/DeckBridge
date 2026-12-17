@@ -538,25 +538,25 @@
     <string name="settings_mac_bridge_android_ip_label">Android WiFi IP (type this in the Mac agent  i &lt;ip&gt;  command)</string>
 
     <!-- Foreground service -->
-    <string name="service_notification_title">DeckBridge activo</string>
-    <string name="service_notification_text">Escuchando teclado en segundo plano</string>
-    <string name="service_channel_name">Estado DeckBridge</string>
-    <string name="service_channel_desc">Notificación persistente mientras DeckBridge mantiene conexiones en segundo plano.</string>
+    <string name="service_notification_title">DeckBridge is active</string>
+    <string name="service_notification_text">Listening for keyboard shortcuts in the background</string>
+    <string name="service_channel_name">DeckBridge status</string>
+    <string name="service_channel_desc">Shows a persistent notification while DeckBridge keeps background connections open.</string>
 
     <!-- Accessibility service -->
-    <string name="accessibility_service_label">DeckBridge — teclado en segundo plano</string>
-    <string name="accessibility_service_description">Permite que DeckBridge envíe pulsaciones del teclado físico al PC aunque la app esté minimizada. No captura texto ni contraseñas; solo reenvía teclas de acceso rápido a tu computadora vinculada.</string>
+    <string name="accessibility_service_label">DeckBridge: background keyboard</string>
+    <string name="accessibility_service_description">Send physical keyboard shortcuts to your paired computer while DeckBridge is minimized. DeckBridge does not read screen text or passwords.</string>
 
     <!-- Settings: background section -->
-    <string name="settings_section_background">Segundo plano</string>
-    <string name="settings_accessibility_title">Teclado en segundo plano</string>
-    <string name="settings_accessibility_desc">Con el Servicio de Accesibilidad activado, DeckBridge puede enviar atajos al PC aunque la app esté minimizada. Las conexiones LAN y Mac Bridge se mantienen activas mediante la notificación persistente.</string>
-    <string name="settings_accessibility_status_on">Activo — el teclado funciona en segundo plano</string>
-    <string name="settings_accessibility_status_off">Inactivo — solo funciona con la app en primer plano</string>
-    <string name="settings_accessibility_open">Abrir Accesibilidad del sistema</string>
-    <string name="settings_accessibility_privacy_note">Privacidad: DeckBridge no lee texto ni contraseñas. Solo reenvía teclas de acceso rápido a tu PC vinculada cuando el deck está configurado.</string>
-    <string name="settings_keep_keyboard_awake_title">Mantener teclado encendido</string>
-    <string name="settings_keep_keyboard_awake_desc">Envía pings BLE periódicos para evitar que el teclado entre en suspensión por inactividad.</string>
-    <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental · puede no funcionar en todos los modelos de teclado · aumenta el consumo de batería del teclado</string>
-    <string name="settings_section_keep_keyboard">Teclado Bluetooth</string>
+    <string name="settings_section_background">Background activity</string>
+    <string name="settings_accessibility_title">Background keyboard</string>
+    <string name="settings_accessibility_desc">Enable the accessibility service to send shortcuts while DeckBridge is minimized. The persistent notification keeps LAN and Mac Bridge connections active.</string>
+    <string name="settings_accessibility_status_on">On: the keyboard works in the background</string>
+    <string name="settings_accessibility_status_off">Off: the keyboard only works with the app in the foreground</string>
+    <string name="settings_accessibility_open">Open accessibility settings</string>
+    <string name="settings_accessibility_privacy_note">Privacy: DeckBridge does not read screen text or passwords. It forwards only configured shortcuts to your paired computer.</string>
+    <string name="settings_keep_keyboard_awake_title">Keep keyboard awake</string>
+    <string name="settings_keep_keyboard_awake_desc">Send periodic BLE pings to keep the keyboard from sleeping when idle.</string>
+    <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental. Uses more battery and may not work on all keyboards.</string>
+    <string name="settings_section_keep_keyboard">Bluetooth keyboard</string>
 </resources>

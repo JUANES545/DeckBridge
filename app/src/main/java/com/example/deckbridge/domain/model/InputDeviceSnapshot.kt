@@ -16,6 +16,6 @@ data class InputDeviceSnapshot(
     /** Short human summary of sources (keyboard, joystick, etc.). */
     val sourcesLabel: String,
     val isExternal: Boolean,
-    /** API 29+ virtual devices (often software paths). */
+    /** Virtual devices (often software paths). */
     val isVirtual: Boolean,
 )

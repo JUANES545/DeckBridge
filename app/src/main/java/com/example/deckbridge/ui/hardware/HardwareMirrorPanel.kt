@@ -927,7 +927,7 @@ private fun PadKeyTile(
     val interaction = remember { MutableInteractionSource() }
     val view = LocalView.current
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .scale(scale)
             .then(
