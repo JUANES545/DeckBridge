@@ -130,6 +130,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -313,22 +314,11 @@ class DeckBridgeRepositoryImpl(
             val keepAwake = dataStore.readKeepKeyboardAwake()
             if (keepAwake) {
                 _appState.update { it.copy(keepKeyboardAwake = true) }
-                maybeStartKeepAlive()
             }
         }
         externalScope.launch {
-            _appState.collect { s ->
-                if (s.keepKeyboardAwake &&
-                    s.physicalKeyboard.state == PhysicalKeyboardConnectionState.CONNECTED
-                ) {
-                    maybeStartKeepAlive()
-                } else if (!s.keepKeyboardAwake ||
-                    s.physicalKeyboard.state != PhysicalKeyboardConnectionState.CONNECTED
-                ) {
-                    if (keepKeyboardAliveJob?.isActive == true &&
-                        !s.keepKeyboardAwake
-                    ) stopKeepAlive()
-                }
+            _appState.map { it.shouldKeepKeyboardAwake }.distinctUntilChanged().collect { needed ->
+                if (needed) maybeStartKeepAlive() else stopKeepAlive()
             }
         }
         // Scan for already-connected keyboards at startup (hot-plug events are not fired for
@@ -783,6 +773,8 @@ class DeckBridgeRepositoryImpl(
                 ),
             )
         }
+        // A permission grant can leave the keyboard state unchanged.
+        if (_appState.value.shouldKeepKeyboardAwake) maybeStartKeepAlive()
     }
 
     override fun setHostPlatform(platform: HostPlatform) {
@@ -894,7 +886,6 @@ class DeckBridgeRepositoryImpl(
         }
         _appState.update { it.copy(keepKeyboardAwake = enabled) }
         DeckBridgeLog.state("keepKeyboardAwake=$enabled")
-        if (enabled) maybeStartKeepAlive() else stopKeepAlive()
     }
 
     private fun onMacBridgeStateUpdate(body: String) {
@@ -989,7 +980,7 @@ class DeckBridgeRepositoryImpl(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         if (app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
             != PackageManager.PERMISSION_GRANTED) return
-        if (_appState.value.physicalKeyboard.state != PhysicalKeyboardConnectionState.CONNECTED) return
+        if (!_appState.value.shouldKeepKeyboardAwake) return
         startKeepAlive()
     }
 
@@ -1003,7 +994,7 @@ class DeckBridgeRepositoryImpl(
     private fun startKeepAlive() {
         keepKeyboardAliveJob = externalScope.launch {
             DeckBridgeLog.state("keepAlive: starting GATT keep-alive loop")
-            while (isActive && _appState.value.keepKeyboardAwake) {
+            while (isActive && _appState.value.shouldKeepKeyboardAwake) {
                 if (app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
                     DeckBridgeLog.state("keepAlive: Bluetooth permission revoked")
                     break
@@ -1076,9 +1067,7 @@ class DeckBridgeRepositoryImpl(
                     try {
                         val characteristic = if (gatt != null) withTimeoutOrNull(15_000) { battery.await() } else null
                         if (gatt != null && characteristic != null) {
-                            while (isActive && _appState.value.keepKeyboardAwake &&
-                                _appState.value.physicalKeyboard.state == PhysicalKeyboardConnectionState.CONNECTED
-                            ) {
+                            while (isActive && _appState.value.shouldKeepKeyboardAwake) {
                                 val lost = withTimeoutOrNull(KEEP_ALIVE_PING_INTERVAL_MS) { disconnected.await() }
                                 if (lost != null || !gatt.readCharacteristic(characteristic)) break
                             }

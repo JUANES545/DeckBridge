@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -36,12 +35,10 @@ private val LocalButtonTouch = staticCompositionLocalOf<ButtonTouch?> { null }
 private val LocalFeedbackEnabled = staticCompositionLocalOf<() -> Boolean> { { false } }
 
 @Composable
-internal fun ButtonFeedback(enabled: Boolean, content: @Composable () -> Unit) {
-    val current = rememberUpdatedState(enabled)
-    val readEnabled = remember { { current.value } }
+internal fun ButtonFeedback(enabled: () -> Boolean, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalButtonTouch provides remember { ButtonTouch() },
-        LocalFeedbackEnabled provides readEnabled,
+        LocalFeedbackEnabled provides enabled,
         content = content,
     )
 }

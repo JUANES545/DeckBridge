@@ -164,7 +164,6 @@ fun HomeScreen(
     var showPageSheet by rememberSaveable { mutableStateOf(false) }
     val pageSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    val padSlots = remember(state.macroButtons) { mirrorPadSlotsFromButtons(state.macroButtons) }
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
     val showBanner = !bannerDismissed &&
         state.hostDeliveryChannel == HostDeliveryChannel.LAN && (
@@ -294,6 +293,7 @@ fun HomeScreen(
                     DashboardLandscapeChrome(
                         state = state,
                         onOpenSettings = onOpenSettings,
+                        onGoToConnect = onGoToConnect,
                         onHostPlatformSelected = onHostPlatformSelected,
                         pageIndicator = {
                             PageIndicatorDots(
@@ -315,6 +315,7 @@ fun HomeScreen(
                     DashboardTopChrome(
                         state = state,
                         onOpenSettings = onOpenSettings,
+                        onGoToConnect = onGoToConnect,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (showUpdateBanner) {

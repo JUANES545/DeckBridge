@@ -2,11 +2,22 @@ package com.example.deckbridge.ui
 
 import com.example.deckbridge.ui.settings.settingsColumns
 import com.example.deckbridge.ui.settings.validPort
+import com.example.deckbridge.domain.model.PhysicalKeyboardConnectionState
+import com.example.deckbridge.domain.model.PhysicalKeyboardStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SettingsLayoutTest {
+    @Test
+    fun disconnectStopsKeepAliveWithoutChangingThePreference() {
+        val keyboard = PhysicalKeyboardStatus(PhysicalKeyboardConnectionState.CONNECTED, "Deck", "")
+        assertEquals(false, keyboard.needsKeepAlive(false))
+        assertEquals(true, keyboard.needsKeepAlive(true))
+        assertEquals(false, keyboard.copy(state = PhysicalKeyboardConnectionState.DISCONNECTED).needsKeepAlive(true))
+        assertEquals(false, keyboard.copy(state = PhysicalKeyboardConnectionState.CONNECTING).needsKeepAlive(true))
+    }
+
     @Test
     fun twoColumnsRequireSpaceForBothFormsAtTheCurrentTextScale() {
         assertEquals(1, settingsColumns(411f, 1f))

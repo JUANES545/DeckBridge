@@ -1,6 +1,11 @@
 package com.example.deckbridge.ui.connect
 
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.example.deckbridge.logging.DeckBridgeLog
 import com.example.deckbridge.ui.touchClick
 
 import android.Manifest
@@ -87,6 +92,10 @@ fun QrScanScreen(
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted -> hasPermission = granted }
+    LifecycleResumeEffect(context) {
+        hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        onPauseOrDispose { }
+    }
 
     LaunchedEffect(Unit) {
         if (!hasPermission) {
@@ -95,6 +104,7 @@ fun QrScanScreen(
     }
 
     val previewViewState = remember { mutableStateOf<PreviewView?>(null) }
+    var cameraFailed by remember { mutableStateOf(false) }
     val scanLock = remember { AtomicBoolean(false) }
     val decodeDone = remember { AtomicBoolean(false) }
     val helpVisible by viewModel.helpVisible.collectAsStateWithLifecycle()
@@ -129,7 +139,9 @@ fun QrScanScreen(
         )
         val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
+        var disposed = false
         val listener = Runnable {
+            if (disposed) return@Runnable
             runCatching {
                 val provider = cameraProviderFuture.get()
                 val preview = Preview.Builder().build().also {
@@ -146,7 +158,7 @@ fun QrScanScreen(
                         decodeDone = decodeDone,
                     ) { raw ->
                         previewView.post {
-                            if (!onDecoded(raw)) {
+                            if (!disposed && !onDecoded(raw)) {
                                 decodeDone.set(false)
                             }
                         }
@@ -159,10 +171,14 @@ fun QrScanScreen(
                     preview,
                     analysis,
                 )
+            }.onFailure { error ->
+                DeckBridgeLog.qr("Camera startup failed: ${error.javaClass.simpleName}")
+                cameraFailed = true
             }
         }
         cameraProviderFuture.addListener(listener, mainExecutor)
         onDispose {
+            disposed = true
             analysisExecutor.shutdownNow()
             scanner.close()
             scanLock.set(false)
@@ -173,149 +189,152 @@ fun QrScanScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(OnboardingTheme.background)
             .safeDrawingPadding(),
     ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        val instructionHeight = maxHeight * 0.45f
+        Column(
+            modifier = Modifier.fillMaxSize(),
         ) {
-            IconButton(onClick = touchClick(onBack)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.connect_back),
-                    tint = OnboardingTheme.textPrimary,
-                )
-            }
-        }
-        qrError?.let { errRes ->
-            Text(
-                text = stringResource(errRes),
-                color = Color(0xFFE57373),
-                fontSize = 14.sp,
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
-        qrPhase?.let { phaseRes ->
-            Text(
-                text = stringResource(phaseRes),
-                color = OnboardingTheme.accent,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 4.dp),
-                textAlign = TextAlign.Center,
-            )
-        }
-        if (!hasPermission) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(onClick = touchClick(onBack)) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.connect_back),
+                        tint = OnboardingTheme.textPrimary,
+                    )
+                }
+            }
+            qrError?.let { errRes ->
                 Text(
-                    text = stringResource(R.string.connect_qr_permission_denied),
-                    color = OnboardingTheme.textSecondary,
-                    fontSize = 15.sp,
+                    text = stringResource(errRes),
+                    color = Color(0xFFE57373),
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
                     textAlign = TextAlign.Center,
                 )
             }
-        } else {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            ) {
-                val h = maxHeight
-                AndroidView(
+            qrPhase?.let { phaseRes ->
+                Text(
+                    text = stringResource(phaseRes),
+                    color = OnboardingTheme.accent,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(h),
-                    factory = { ctx ->
-                        PreviewView(ctx).apply {
-                            scaleType = PreviewView.ScaleType.FILL_CENTER
-                            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                            previewViewState.value = this
-                        }
-                    },
-                    update = { },
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    textAlign = TextAlign.Center,
                 )
-                QrCornerOverlay(
+            }
+            if (!hasPermission || cameraFailed) {
+                Box(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .height(h),
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(if (cameraFailed) R.string.connect_camera_failed else R.string.connect_qr_permission_denied),
+                        color = OnboardingTheme.textSecondary,
+                        fontSize = 15.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            } else {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    val h = maxHeight
+                    AndroidView(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(h),
+                        factory = { ctx ->
+                            PreviewView(ctx).apply {
+                                scaleType = PreviewView.ScaleType.FILL_CENTER
+                                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                                previewViewState.value = this
+                            }
+                        },
+                        update = { },
+                    )
+                    QrCornerOverlay(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(h),
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = instructionHeight)
+                    .verticalScroll(rememberScrollState())
+                    .background(OnboardingTheme.background)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+            ) {
+                InstructionRow(
+                    icon = { Icon(Icons.Default.Wifi, null, tint = Color.White, modifier = Modifier.size(18.dp)) },
+                    text = stringResource(R.string.connect_qr_step_lan),
+                )
+                Spacer(Modifier.height(14.dp))
+                InstructionRow(
+                    icon = {
+                        Icon(
+                            Icons.Outlined.Computer,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    text = stringResource(
+                        if (addAnotherHost) {
+                            R.string.connect_qr_step_pc_add_host
+                        } else {
+                            R.string.connect_qr_step_pc
+                        },
+                    ),
+                )
+                Spacer(Modifier.height(14.dp))
+                InstructionRow(
+                    icon = {
+                        Icon(
+                            Icons.Default.QrCode2,
+                            null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    text = stringResource(R.string.connect_qr_step_frame),
+                )
+                Spacer(Modifier.height(20.dp))
+                OnboardingSecondaryCta(
+                    text = stringResource(R.string.connect_get_help),
+                    onClick = { viewModel.openHelp() },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(OnboardingTheme.background)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-        ) {
-            InstructionRow(
-                icon = { Icon(Icons.Default.Wifi, null, tint = Color.White, modifier = Modifier.size(18.dp)) },
-                text = stringResource(R.string.connect_qr_step_lan),
-            )
-            Spacer(Modifier.height(14.dp))
-            InstructionRow(
-                icon = {
-                    Icon(
-                        Icons.Outlined.Computer,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                text = stringResource(
-                    if (addAnotherHost) {
-                        R.string.connect_qr_step_pc_add_host
-                    } else {
-                        R.string.connect_qr_step_pc
-                    },
-                ),
-            )
-            Spacer(Modifier.height(14.dp))
-            InstructionRow(
-                icon = {
-                    Icon(
-                        Icons.Default.QrCode2,
-                        null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                text = stringResource(R.string.connect_qr_step_frame),
-            )
-            Spacer(Modifier.height(20.dp))
-            OnboardingSecondaryCta(
-                text = stringResource(R.string.connect_get_help),
-                onClick = { viewModel.openHelp() },
-                modifier = Modifier.fillMaxWidth(),
+
+        if (helpVisible) {
+            ConnectHelpBottomSheet(
+                onDismiss = { viewModel.closeHelp() },
+                addAnotherHostContext = addAnotherHost,
             )
         }
-    }
-
-    if (helpVisible) {
-        ConnectHelpBottomSheet(
-            onDismiss = { viewModel.closeHelp() },
-            addAnotherHostContext = addAnotherHost,
-        )
-    }
     }
 }
 

@@ -294,7 +294,17 @@
     <string name="deck_remove_audio">Remove audio page</string>
     <string name="deck_remove_audio_hint">Use the remove button beside Audio outputs.</string>
     <string name="deck_add_page">Add page</string>
-    <string name="deck_page_count">%1$d of %2$d pages</string>
+    <string name="deck_page_count">%1$d / %2$d</string>
+    <string name="update_available">Update available</string>
+    <string name="update_button">Update</string>
+    <string name="update_permission_title">Permission required</string>
+    <string name="update_permission_hint">Allow installation from this source</string>
+    <string name="update_allow">Allow</string>
+    <string name="update_downloading">Downloading v%1$s…</string>
+    <string name="update_preparing">Preparing download…</string>
+    <string name="update_ready">Ready to install</string>
+    <string name="update_install">Install</string>
+    <string name="update_dismiss">Dismiss update</string>
     <string name="deck_duplicate_page">Duplicate page</string>
     <string name="deck_duplicate_hint">Insert a copy after this page</string>
     <string name="deck_audio_no_duplicate">You cannot duplicate the audio page.</string>
@@ -366,7 +376,6 @@
     <string name="settings_bind_no">no</string>
     <string name="settings_section_keyboard_host">Keyboard &amp; host</string>
     <string name="settings_section_lan_pc">PC over LAN (prototype)</string>
-    <string name="settings_lan_channel_title">How actions reach the PC</string>
     <string name="settings_lan_channel_lan">LAN / Wi‑Fi (HTTP agent on the PC)</string>
     <string name="settings_lan_channel_usb_hid">USB HID (gadget /dev/hidg*)</string>
     <string name="settings_lan_channel_mac_bridge">Mac Bridge (Android server · works with corporate VPN)</string>
@@ -395,8 +404,6 @@
     <string name="settings_hid_root_label">Privileged shell for this app</string>
     <string name="settings_host_auto_detect">Automatic host detection</string>
     <string name="settings_host_auto_detect_hint">Experimental. If detection fails, select Windows or Mac on the deck.</string>
-    <string name="settings_host_source_manual">Host: manual selection</string>
-    <string name="settings_host_source_auto">Host: automatic (heuristic)</string>
     <string name="settings_hid_transport">HID transport</string>
     <string name="settings_hid_keyboard">Keyboard gadget</string>
     <string name="settings_hid_consumer">Media / consumer gadget</string>
@@ -425,7 +432,7 @@
     <string name="host_usb_hid_ready">USB connected · HID keyboard endpoint writable</string>
     <string name="host_usb_attached_no_hid">USB connected · HID gadget not available to the app</string>
     <string name="settings_raw_tail">Recent raw lines</string>
-    <string name="settings_raw_tail_subtitle">Same channel as Logcat [INPUT]; tail trimmed here.</string>
+    <string name="settings_raw_tail_subtitle">Recent input events</string>
     <string name="settings_activations_recent">Recent deck activations</string>
 
     <string name="host_default_label">Work PC (Win 11)</string>
@@ -492,7 +499,7 @@
     <string name="connect_help_title">How connection works</string>
     <string name="connect_help_body">1) Install and open the DeckBridge agent on your PC.\n2) Put the phone and PC on the same LAN (Wi‑Fi).\n3) Scan a pairing QR or pick a computer, then approve the short code on the PC (see the agent console).</string>
     <string name="connect_help_title_add_host">Adding another computer</string>
-    <string name="connect_help_body_add_host">1) Open the DeckBridge agent on the new Windows or Mac machine.\n2) Keep the phone on the same Wi‑Fi as that computer.\n3) Scan its pairing QR or choose it from the list, then approve the code in the agent console.\n\nYou can change the active host later in diagnostics; this screen adds a computer to link with this phone.</string>
+    <string name="connect_help_body_add_host">1) Open DeckBridge Agent on Windows or Mac.\n2) Connect both devices to the same network.\n3) Scan the QR code or choose your computer from the list and approve the code in the agent.</string>
     <string name="connect_help_close">Got it</string>
     <string name="connect_pairing_title">Waiting on "%1$s"</string>
     <string name="connect_pairing_body">On the PC, approve this code in the DeckBridge agent (see agent console logs for the exact curl/command). The phone will connect automatically when the host accepts.</string>
@@ -511,6 +518,7 @@
     <string name="connect_reconnect_body">Restoring the link to your saved computer is taking longer than usual. Check the agent, Wi‑Fi, and firewall.</string>
     <string name="connect_reconnect_cancel">Cancel</string>
     <string name="connect_qr_permission_denied">Camera access is needed to scan a pairing QR.</string>
+    <string name="connect_camera_failed">Camera unavailable. Go back and select your computer from the list.</string>
     <string name="connect_qr_step_lan">Use the same Wi‑Fi as your computer.</string>
     <string name="connect_qr_step_pc">On the computer agent (Windows or Mac), press z in the agent console to open the pairing QR.</string>
     <string name="connect_qr_step_pc_add_host">On the new Windows or Mac agent, press z in the console to show the pairing QR for this additional computer.</string>
@@ -556,8 +564,7 @@
     <string name="settings_slot_trust_lost">Link expired — re-pair</string>
     <string name="settings_mac_channel_lan">Mac via LAN</string>
     <string name="settings_mac_channel_bridge">Mac Bridge (recommended)</string>
-    <string name="settings_mac_channel_hint">Mac Bridge: Android as server, Mac connects outbound. Works through VPN.</string>
-    <string name="settings_mac_bridge_android_ip_label">Android WiFi IP (type this in the Mac agent  i &lt;ip&gt;  command)</string>
+    <string name="settings_mac_bridge_android_ip_label">Phone IP for the Mac agent (i &lt;ip&gt;)</string>
 
     <!-- Foreground service -->
     <string name="service_notification_title">DeckBridge is active</string>
@@ -570,7 +577,6 @@
     <string name="accessibility_service_description">Send physical keyboard shortcuts to your paired computer while DeckBridge is minimized. DeckBridge does not read screen text or passwords.</string>
 
     <!-- Settings: background section -->
-    <string name="settings_section_background">Background activity</string>
     <string name="settings_accessibility_title">Background keyboard</string>
     <string name="settings_accessibility_desc">Enable DeckBridge in Android accessibility settings to use hardware shortcuts while the app is minimized.</string>
     <string name="settings_accessibility_status_on">Service enabled</string>
@@ -580,5 +586,4 @@
     <string name="settings_keep_keyboard_awake_title">Keep keyboard awake</string>
     <string name="settings_keep_keyboard_awake_desc">Send periodic BLE pings to keep the keyboard from sleeping when idle.</string>
     <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental. Uses more battery and may not work on all keyboards.</string>
-    <string name="settings_section_keep_keyboard">Bluetooth keyboard</string>
 </resources>

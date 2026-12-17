@@ -1,6 +1,8 @@
 package com.example.deckbridge.ui.home
 
 import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.R
+import androidx.compose.ui.res.stringResource
 
 import android.net.Uri
 import androidx.compose.animation.core.LinearEasing
@@ -69,29 +71,29 @@ fun UpdateBanner(
     when (updateState) {
         is UpdateState.Available -> {
             dotColor   = ColorBlue
-            title      = "Nueva versión disponible"
-            subtitle   = "v${updateState.info.latestVersion} — toca para actualizar"
-            ctaLabel   = "Actualizar"
+            title      = stringResource(R.string.update_available)
+            subtitle   = "v${updateState.info.latestVersion}"
+            ctaLabel   = stringResource(R.string.update_button)
             ctaColor   = ColorBlue
             ctaAction  = onUpdate
             progress   = null
         }
         is UpdateState.NeedsPermission -> {
             dotColor   = ColorAmber
-            title      = "Permiso requerido"
-            subtitle   = "Activa «Instalar apps desconocidas»"
-            ctaLabel   = "Permitir"
+            title      = stringResource(R.string.update_permission_title)
+            subtitle   = stringResource(R.string.update_permission_hint)
+            ctaLabel   = stringResource(R.string.update_allow)
             ctaColor   = ColorAmber
             ctaAction  = onPermission
             progress   = null
         }
         is UpdateState.Downloading -> {
             dotColor   = ColorBlue
-            title      = "Descargando v${updateState.info.latestVersion}…"
+            title      = stringResource(R.string.update_downloading, updateState.info.latestVersion)
             subtitle   = if (updateState.progress >= 0f)
                 "${(updateState.progress * 100).toInt()} %"
             else
-                "Preparando descarga…"
+                stringResource(R.string.update_preparing)
             ctaLabel   = null
             ctaColor   = ColorBlue
             ctaAction  = {}
@@ -99,9 +101,9 @@ fun UpdateBanner(
         }
         is UpdateState.ReadyToInstall -> {
             dotColor   = ColorGreen
-            title      = "v${updateState.info.latestVersion} lista para instalar"
-            subtitle   = "Toca Instalar para aplicar la actualización"
-            ctaLabel   = "Instalar"
+            title      = stringResource(R.string.update_ready)
+            subtitle   = "v${updateState.info.latestVersion}"
+            ctaLabel   = stringResource(R.string.update_install)
             ctaColor   = ColorGreen
             ctaAction  = { onInstall(updateState.apkUri) }
             progress   = null
@@ -186,11 +188,11 @@ fun UpdateBanner(
             // Dismiss
             IconButton(
                 onClick  = touchClick(onDismiss),
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     Icons.Filled.Close,
-                    contentDescription = "Cerrar notificación de actualización",
+                    contentDescription = stringResource(R.string.update_dismiss),
                     tint     = Color.White.copy(alpha = 0.38f),
                     modifier = Modifier.size(14.dp),
                 )

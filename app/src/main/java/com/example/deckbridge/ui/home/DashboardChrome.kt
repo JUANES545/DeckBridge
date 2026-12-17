@@ -5,6 +5,8 @@ import com.example.deckbridge.ui.touchClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,7 +54,7 @@ import com.example.deckbridge.domain.model.PlatformSlotState
 fun DashboardTopChrome(
     state: AppState,
     onOpenSettings: () -> Unit,
-    onGoToConnect: () -> Unit = {},
+    onGoToConnect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -62,7 +64,9 @@ fun DashboardTopChrome(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.End,
     ) {
-        ConnectionStatusPill(state = state, onGoToConnect = onGoToConnect)
+        Box(modifier = Modifier.weight(1f, fill = false)) {
+            ConnectionStatusPill(state = state, onGoToConnect = onGoToConnect)
+        }
         val batteryLevel = state.physicalKeyboard
             .takeIf { it.state == PhysicalKeyboardConnectionState.CONNECTED }
             ?.batteryLevel
@@ -99,9 +103,9 @@ fun DashboardLandscapeChrome(
     state: AppState,
     onOpenSettings: () -> Unit,
     onHostPlatformSelected: (HostPlatform) -> Unit,
-    onGoToConnect: () -> Unit = {},
-    pageIndicator: (@Composable () -> Unit)? = null,
+    onGoToConnect: () -> Unit,
     modifier: Modifier = Modifier,
+    pageIndicator: (@Composable () -> Unit)? = null,
 ) {
     val effective = when (state.hostPlatform) {
         HostPlatform.UNKNOWN -> HostPlatform.WINDOWS
@@ -115,6 +119,7 @@ fun DashboardLandscapeChrome(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -154,12 +159,9 @@ fun DashboardLandscapeChrome(
                     )
                 }
             }
+            pageIndicator?.invoke()
         }
-        Spacer(Modifier.weight(1f))
-        if (pageIndicator != null) {
-            pageIndicator()
-            Spacer(Modifier.height(8.dp))
-        }
+        Spacer(Modifier.height(8.dp))
         ChromeIconButton(onClick = onOpenSettings) {
             Icon(
                 Icons.Filled.Settings,
@@ -193,7 +195,7 @@ private fun LandscapePlatformOrb(
         IconButton(
             onClick = touchClick(onClick),
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(shape)
                 .background(bg)
                 .border(1.dp, ring, shape),
@@ -220,7 +222,7 @@ private fun ChromeIconButton(
     IconButton(
         onClick = touchClick(onClick),
         modifier = Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(shape)
             .background(Color.White.copy(alpha = 0.06f)),
     ) {
@@ -311,9 +313,8 @@ private fun ConnectionStatusPill(
 
     if (compact) {
         // Landscape side-panel: dot stacked above a one-word status word.
-        // Panel width ~56 dp → 44 dp content area → fits "Waiting…" at 9 sp.
         Column(
-            modifier = pillModifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = pillModifier.padding(horizontal = 2.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             dot()
@@ -321,7 +322,6 @@ private fun ConnectionStatusPill(
             Text(
                 text = shortLabel,
                 style = MaterialTheme.typography.labelSmall,
-                fontSize = androidx.compose.ui.unit.TextUnit(9f, androidx.compose.ui.unit.TextUnitType.Sp),
                 color = Color.White.copy(alpha = 0.65f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

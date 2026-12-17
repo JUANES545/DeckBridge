@@ -284,7 +284,17 @@
     <string name="deck_remove_audio">Quitar página de audio</string>
     <string name="deck_remove_audio_hint">Usa el botón de quitar junto a Salidas de audio.</string>
     <string name="deck_add_page">Añadir página</string>
-    <string name="deck_page_count">%1$d de %2$d páginas</string>
+    <string name="deck_page_count">%1$d / %2$d</string>
+    <string name="update_available">Actualización disponible</string>
+    <string name="update_button">Actualizar</string>
+    <string name="update_permission_title">Permiso necesario</string>
+    <string name="update_permission_hint">Permite instalar apps de esta fuente</string>
+    <string name="update_allow">Permitir</string>
+    <string name="update_downloading">Descargando v%1$s…</string>
+    <string name="update_preparing">Preparando descarga…</string>
+    <string name="update_ready">Lista para instalar</string>
+    <string name="update_install">Instalar</string>
+    <string name="update_dismiss">Cerrar aviso de actualización</string>
     <string name="deck_duplicate_page">Duplicar página</string>
     <string name="deck_duplicate_hint">Insertar una copia después de esta página</string>
     <string name="deck_audio_no_duplicate">No puedes duplicar la página de audio.</string>
@@ -346,7 +356,6 @@
     <string name="settings_bind_no">no</string>
     <string name="settings_section_keyboard_host">Teclado y equipo</string>
     <string name="settings_section_lan_pc">PC por LAN (prototipo)</string>
-    <string name="settings_lan_channel_title">Cómo llegan las acciones al PC</string>
     <string name="settings_lan_channel_lan">LAN / Wi‑Fi (agente HTTP en el PC)</string>
     <string name="settings_lan_channel_usb_hid">USB HID (gadget /dev/hidg*)</string>
     <string name="settings_lan_channel_mac_bridge">Mac Bridge (servidor en Android · funciona con VPN corporativa)</string>
@@ -375,8 +384,6 @@
     <string name="settings_hid_root_label">Shell privilegiado para esta app</string>
     <string name="settings_host_auto_detect">Detección automática del equipo</string>
     <string name="settings_host_auto_detect_hint">Experimental. Si falla, elige Windows o Mac en el panel principal.</string>
-    <string name="settings_host_source_manual">Equipo: selección manual</string>
-    <string name="settings_host_source_auto">Equipo: automático (heurística)</string>
     <string name="settings_hid_transport">Transporte HID</string>
     <string name="settings_hid_keyboard">Gadget teclado</string>
     <string name="settings_hid_consumer">Gadget multimedia / consumer</string>
@@ -405,7 +412,7 @@
     <string name="host_usb_hid_ready">USB conectado · endpoint teclado HID escribible</string>
     <string name="host_usb_attached_no_hid">USB conectado · gadget HID no disponible para la app</string>
     <string name="settings_raw_tail">Líneas crudas recientes</string>
-    <string name="settings_raw_tail_subtitle">Mismo canal que Logcat [INPUT]; aquí solo un resumen.</string>
+    <string name="settings_raw_tail_subtitle">Eventos de entrada recientes</string>
     <string name="settings_activations_recent">Activaciones recientes del deck</string>
 
     <string name="host_default_label">PC de trabajo (Win 11)</string>
@@ -490,6 +497,7 @@
     <string name="connect_reconnect_body">Restaurar el enlace con el equipo guardado está tardando más de lo habitual. Revisa el agente, la Wi‑Fi y el firewall.</string>
     <string name="connect_reconnect_cancel">Cancelar</string>
     <string name="connect_qr_permission_denied">Hace falta permiso de cámara para escanear el QR de emparejamiento.</string>
+    <string name="connect_camera_failed">Cámara no disponible. Vuelve atrás y elige tu equipo en la lista.</string>
     <string name="connect_qr_step_lan">Usa la misma Wi‑Fi que el ordenador.</string>
     <string name="connect_qr_step_pc">En el agente del ordenador (Windows o Mac), pulsa z en la consola para abrir el QR de emparejamiento.</string>
     <string name="connect_qr_step_pc_add_host">En el nuevo agente Windows o Mac, pulsa z en la consola para mostrar el QR de emparejamiento de ese ordenador adicional.</string>
@@ -535,7 +543,6 @@
     <string name="settings_slot_trust_lost">Vínculo expirado — vuelve a vincular</string>
     <string name="settings_mac_channel_lan">Mac por LAN</string>
     <string name="settings_mac_channel_bridge">Mac Bridge (recomendado)</string>
-    <string name="settings_mac_channel_hint">Mac Bridge: Android como servidor, Mac se conecta de salida. Funciona con VPN.</string>
     <string name="calibration_knob_name_1">Perilla 1 (superior)</string>
     <string name="calibration_knob_name_2">Perilla 2 (central)</string>
     <string name="calibration_knob_name_3">Perilla 3 (inferior)</string>
@@ -555,14 +562,13 @@
     <string name="banner_mac_bridge_title_waiting">El agente de Mac no está conectado</string>
     <string name="banner_mac_bridge_body_server_ready">Inicia el agente de Mac. El servidor de Mac Bridge está listo.</string>
     <string name="banner_mac_bridge_body_inactive">El servidor de Mac Bridge está detenido. Abre los ajustes de DeckBridge.</string>
-    <string name="settings_mac_bridge_android_ip_label">IP de Android en la red Wi-Fi (usa el comando i &lt;ip&gt; en el agente de Mac)</string>
+    <string name="settings_mac_bridge_android_ip_label">IP del móvil para el agente de Mac (i &lt;ip&gt;)</string>
     <string name="service_notification_title">DeckBridge activo</string>
     <string name="service_notification_text">Escuchando el teclado en segundo plano</string>
     <string name="service_channel_name">Estado de DeckBridge</string>
     <string name="service_channel_desc">Notificación persistente mientras DeckBridge mantiene conexiones en segundo plano.</string>
     <string name="accessibility_service_label">DeckBridge: teclado en segundo plano</string>
     <string name="accessibility_service_description">Permite enviar atajos del teclado físico al equipo vinculado cuando DeckBridge está minimizado. DeckBridge no lee el texto de la pantalla ni las contraseñas.</string>
-    <string name="settings_section_background">Segundo plano</string>
     <string name="settings_accessibility_title">Teclado en segundo plano</string>
     <string name="settings_accessibility_desc">Activa DeckBridge en Accesibilidad de Android para usar los atajos del teclado físico con la app minimizada.</string>
     <string name="settings_accessibility_status_on">Servicio activo</string>
@@ -572,5 +578,4 @@
     <string name="settings_keep_keyboard_awake_title">Mantener el teclado activo</string>
     <string name="settings_keep_keyboard_awake_desc">Envía señales BLE periódicas para evitar que el teclado entre en suspensión por inactividad.</string>
     <string name="settings_keep_keyboard_awake_experimental">⚠ Experimental. Consume más batería y puede no funcionar con algunos teclados.</string>
-    <string name="settings_section_keep_keyboard">Teclado Bluetooth</string>
 </resources>

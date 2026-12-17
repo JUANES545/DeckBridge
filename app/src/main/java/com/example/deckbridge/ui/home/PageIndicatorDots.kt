@@ -12,6 +12,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -38,8 +40,7 @@ private val DOT_SIZE_INACTIVE = 5.dp
 private val DOT_ALPHA_ACTIVE = 1.0f
 private val DOT_ALPHA_INACTIVE = 0.35f
 private val DOT_COLOR = Color.White
-// Minimum touch target per dot: 36×36 dp
-private val DOT_TOUCH_TARGET = 36.dp
+private val DOT_TOUCH_TARGET = 48.dp
 
 /**
  * Row (portrait) or Column (landscape) of circular page indicator dots wrapped in a
@@ -57,13 +58,13 @@ fun PageIndicatorDots(
     currentPage: Int,
     onPageSelected: (Int) -> Unit,
     onLongPress: () -> Unit,
-    isVertical: Boolean = false,
     modifier: Modifier = Modifier,
+    isVertical: Boolean = false,
 ) {
     // Pill shape adapts to orientation
     val pillShape = if (isVertical) RoundedCornerShape(8.dp) else RoundedCornerShape(12.dp)
-    val pillPadH = if (isVertical) 10.dp else 12.dp
-    val pillPadV = if (isVertical) 12.dp else 8.dp
+    val pillPadH = if (isVertical) 0.dp else 8.dp
+    val pillPadV = if (isVertical) 4.dp else 2.dp
 
     @Composable
     fun dot(page: Int) {
@@ -120,6 +121,7 @@ fun PageIndicatorDots(
             modifier = modifier
                 .clip(pillShape)
                 .background(Color.White.copy(alpha = 0.07f))
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = pillPadH, vertical = pillPadV),
             horizontalArrangement = Arrangement.spacedBy(0.dp),
             verticalAlignment = Alignment.CenterVertically,

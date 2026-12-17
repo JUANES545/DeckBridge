@@ -100,6 +100,7 @@ fun SettingsScreen(
     onRefreshKeyboards: () -> Unit,
     onHostAutoDetectChanged: (Boolean) -> Unit,
     onButtonFeedbackChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
     onApplyWindowsEndpoint: (String, Int) -> Unit = { _, _ -> },
     onTestWindowsHealth: () -> Unit = {},
     onForgetWindowsLink: () -> Unit = {},
@@ -112,7 +113,6 @@ fun SettingsScreen(
     onAnimatedBackgroundThemeChanged: (AnimatedBackgroundTheme) -> Unit = {},
     onOpenAccessibilitySettings: () -> Unit = {},
     onKeepKeyboardAwakeChanged: (Boolean) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     LaunchedEffect(Unit) {
         onRefreshKeyboards()
@@ -139,9 +139,9 @@ fun SettingsScreen(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .imePadding()
-                .fillMaxSize()
+                .fillMaxSize(),
         ) {
-            val columns = settingsColumns(maxWidth.value, LocalDensity.current.fontScale)
+            val columns = settingsColumns(maxWidth.value.coerceAtMost(1120f), LocalDensity.current.fontScale)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter),
@@ -184,7 +184,7 @@ fun SettingsScreen(
                 }
                 item("accessibility") {
                     val context = LocalContext.current
-                    var active by remember { mutableStateOf(isAccessibilityServiceEnabled(context)) }
+                    var active by remember { mutableStateOf(false) }
                     LifecycleResumeEffect(context) {
                         active = isAccessibilityServiceEnabled(context)
                         onPauseOrDispose { }
@@ -244,9 +244,7 @@ private fun SettingsSection(title: String, summary: String? = null, content: @Co
         }
         if (expanded) {
             HorizontalDivider()
-            holder.SaveableStateProvider("content") {
-                Column(Modifier.fillMaxWidth(), content = { content() })
-            }
+            holder.SaveableStateProvider("content", content = content)
         }
     }
 }
@@ -258,9 +256,7 @@ private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .clickable(role = Role.Button, onClick = touchClick(onClick)),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
@@ -270,7 +266,7 @@ private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
             Icon(
                 imageVector = Icons.Outlined.Computer,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimary,
             )
             Column(
                 Modifier
@@ -281,13 +277,13 @@ private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
                     text = stringResource(R.string.settings_add_another_host_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    color = MaterialTheme.colorScheme.onPrimary,
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MaterialTheme.colorScheme.onPrimary,
             )
         }
     }
@@ -463,7 +459,7 @@ private fun slotSummary(slot: PlatformSlotState): String = stringResource(
     },
 )
 
-internal fun validPort(text: String) = text.toIntOrNull()?.takeIf { it in 1..65535 }
+internal fun validPort(text: String) = text.takeIf { it.all(Char::isDigit) }?.toIntOrNull()?.takeIf { it in 1..65535 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -493,7 +489,7 @@ private fun SlotCard(
         if (isBridgeChannel && bridgeServerLocalIp != null) {
             Text(
                 text = stringResource(R.string.settings_mac_bridge_android_ip_label),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(2.dp))
@@ -725,6 +721,8 @@ private fun RawTailCard(lines: List<RawDiagnosticLine>) {
 
 @Composable
 private fun DeckActivationsCompactCard(entries: List<DeckActivationLogEntry>) {
+    val locale = Locale.getDefault()
+    val timeFormat = remember(locale) { DateFormat.getTimeInstance(DateFormat.SHORT, locale) }
     ElevatedInfoCard {
         if (entries.isEmpty()) {
             Text(
@@ -750,7 +748,7 @@ private fun DeckActivationsCompactCard(entries: List<DeckActivationLogEntry>) {
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = formatTime(entry.occurredAtEpochMs),
+                    text = timeFormat.format(Date(entry.occurredAtEpochMs)),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -838,11 +836,6 @@ private fun activationSourceLabel(source: ButtonTriggerSource): String = when (s
     ButtonTriggerSource.HARDWARE_KNOB -> stringResource(R.string.trigger_hardware_knob)
     ButtonTriggerSource.TOUCH_MIRROR_KNOB -> stringResource(R.string.trigger_touch_mirror_knob)
     ButtonTriggerSource.SIMULATED -> stringResource(R.string.trigger_simulated_activation)
-}
-
-private fun formatTime(epochMs: Long): String {
-    val fmt = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
-    return fmt.format(Date(epochMs))
 }
 
 @Composable

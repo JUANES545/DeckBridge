@@ -75,6 +75,9 @@ data class AppState(
      */
     val audioPageEnabled: Boolean = true,
 ) {
+    val shouldKeepKeyboardAwake: Boolean
+        get() = physicalKeyboard.needsKeepAlive(keepKeyboardAwake)
+
     // ── Active slot ──────────────────────────────────────────────────────────
     val activeSlot: PlatformSlotState get() = when (hostPlatform.coerceForDeckData()) {
         HostPlatform.MAC -> macSlot

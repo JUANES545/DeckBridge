@@ -13,5 +13,7 @@ data class PhysicalKeyboardStatus(
     val detail: String,
     /** Battery level 0–100, or null when unavailable (API < 31 or device doesn't report). */
     val batteryLevel: Int? = null,
-)
+) {
+    fun needsKeepAlive(enabled: Boolean) = enabled && state == PhysicalKeyboardConnectionState.CONNECTED
+}
 

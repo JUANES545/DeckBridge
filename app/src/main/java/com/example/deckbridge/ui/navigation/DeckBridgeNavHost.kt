@@ -33,6 +33,7 @@ import com.example.deckbridge.ui.home.HomeScreen
 import com.example.deckbridge.ui.home.MainViewModel
 import com.example.deckbridge.logging.DeckBridgeLog
 import com.example.deckbridge.ui.settings.SettingsScreen
+import com.example.deckbridge.ui.theme.SettingsTheme
 import kotlinx.coroutines.flow.collect
 
 object DeckBridgeDestinations {
@@ -131,37 +132,39 @@ fun DeckBridgeNavHost(
             val viewModel: MainViewModel = viewModel(factory = MainViewModel.factory(repository, updateManager))
             val state by viewModel.state.collectAsStateWithLifecycle()
             val context = LocalContext.current
-            SettingsScreen(
-                state = state,
-                onNavigateBack = { navController.popBackStack() },
-                onOpenAddAnotherHost = {
-                    DeckBridgeLog.state("nav Settings → connect (add another host, addHostFlow=1)")
-                    navController.navigate(DeckBridgeDestinations.connectGraphRoute(addAnotherHost = true)) {
-                        launchSingleTop = true
-                    }
-                },
-                onRefreshKeyboards = { viewModel.refreshAttachedKeyboards() },
-                onHostAutoDetectChanged = viewModel::setHostAutoDetect,
-                onApplyWindowsEndpoint = { h, p -> viewModel.applyLanEndpointForPlatform(HostPlatform.WINDOWS, h, p) },
-                onTestWindowsHealth = { viewModel.testLanHealthForPlatform(HostPlatform.WINDOWS) },
-                onForgetWindowsLink = { viewModel.forgetLanLinkForPlatform(HostPlatform.WINDOWS) },
-                onApplyMacEndpoint = { h, p -> viewModel.applyLanEndpointForPlatform(HostPlatform.MAC, h, p) },
-                onTestMacHealth = { viewModel.testLanHealthForPlatform(HostPlatform.MAC) },
-                onForgetMacLink = { viewModel.forgetLanLinkForPlatform(HostPlatform.MAC) },
-                onSetMacSlotChannel = viewModel::setMacSlotChannel,
-                onOpenHardwareCalibration = { navController.navigate(DeckBridgeDestinations.CALIBRATION) },
-                onAnimatedBackgroundModeChanged = viewModel::setAnimatedBackgroundMode,
-                onAnimatedBackgroundThemeChanged = viewModel::setAnimatedBackgroundTheme,
-                onOpenAccessibilitySettings = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            SettingsTheme {
+                SettingsScreen(
+                    state = state,
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenAddAnotherHost = {
+                        DeckBridgeLog.state("nav Settings → connect (add another host, addHostFlow=1)")
+                        navController.navigate(DeckBridgeDestinations.connectGraphRoute(addAnotherHost = true)) {
+                            launchSingleTop = true
                         }
-                    )
-                },
-                onKeepKeyboardAwakeChanged = viewModel::setKeepKeyboardAwake,
-                onButtonFeedbackChanged = repository::setButtonFeedback,
-            )
+                    },
+                    onRefreshKeyboards = { viewModel.refreshAttachedKeyboards() },
+                    onHostAutoDetectChanged = viewModel::setHostAutoDetect,
+                    onApplyWindowsEndpoint = { h, p -> viewModel.applyLanEndpointForPlatform(HostPlatform.WINDOWS, h, p) },
+                    onTestWindowsHealth = { viewModel.testLanHealthForPlatform(HostPlatform.WINDOWS) },
+                    onForgetWindowsLink = { viewModel.forgetLanLinkForPlatform(HostPlatform.WINDOWS) },
+                    onApplyMacEndpoint = { h, p -> viewModel.applyLanEndpointForPlatform(HostPlatform.MAC, h, p) },
+                    onTestMacHealth = { viewModel.testLanHealthForPlatform(HostPlatform.MAC) },
+                    onForgetMacLink = { viewModel.forgetLanLinkForPlatform(HostPlatform.MAC) },
+                    onSetMacSlotChannel = viewModel::setMacSlotChannel,
+                    onOpenHardwareCalibration = { navController.navigate(DeckBridgeDestinations.CALIBRATION) },
+                    onAnimatedBackgroundModeChanged = viewModel::setAnimatedBackgroundMode,
+                    onAnimatedBackgroundThemeChanged = viewModel::setAnimatedBackgroundTheme,
+                    onOpenAccessibilitySettings = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                        )
+                    },
+                    onKeepKeyboardAwakeChanged = viewModel::setKeepKeyboardAwake,
+                    onButtonFeedbackChanged = repository::setButtonFeedback,
+                )
+            }
         }
         composable(DeckBridgeDestinations.CALIBRATION) {
             CalibrationScreen(

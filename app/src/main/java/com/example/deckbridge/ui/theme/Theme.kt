@@ -37,6 +37,14 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = DbSlateMuted,
 )
 
+private val DarkSettings = DarkColorScheme.copy(primary = Color(0xFF5EEAD4), onPrimary = Color(0xFF042F2E))
+private val LightSettings = LightColorScheme.copy(onSurfaceVariant = Color(0xFF475569))
+
+@Composable
+internal fun SettingsTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkSettings else LightSettings, content = content)
+}
+
 @Composable
 fun DeckBridgeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
