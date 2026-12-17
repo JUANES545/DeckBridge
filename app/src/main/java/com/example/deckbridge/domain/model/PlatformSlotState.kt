@@ -1,5 +1,7 @@
 package com.example.deckbridge.domain.model
 
+enum class LanLinkStatus { UNPAIRED, UNVERIFIED, VERIFIED, EXPIRED }
+
 /**
  * Connection state for one platform slot (Windows PC or Mac).
  * Both slots are tracked simultaneously in [AppState]; dispatch goes to the active one.
@@ -25,4 +27,16 @@ data class PlatformSlotState(
     val macBridgeServerLocalIp: String? = null,
     /** Audio output devices reported by the Mac agent via POST /state. Empty until first push. */
     val audioOutputs: List<AudioOutputDevice> = emptyList(),
-)
+) {
+    val lanLinkStatus: LanLinkStatus
+        get() = when {
+            !trustOk || (pairActive && pairTokenValid == false) -> LanLinkStatus.EXPIRED
+            !pairActive -> LanLinkStatus.UNPAIRED
+            healthOk == true && pairTokenValid == true && host.isNotBlank() -> LanLinkStatus.VERIFIED
+            else -> LanLinkStatus.UNVERIFIED
+        }
+
+    val awaitingLanReconnect: Boolean
+        get() = channel == HostDeliveryChannel.LAN && lanLinkStatus == LanLinkStatus.UNVERIFIED &&
+            host.isNotBlank() && healthOk != true
+}

@@ -359,8 +359,10 @@
     <string name="settings_lan_health_ok">Health: OK</string>
     <string name="settings_lan_health_fail">Health: failed (same Wi‑Fi? agent running? firewall?)</string>
     <string name="settings_lan_auto_discover_hint">With LAN mode on, DeckBridge searches for your PC over UDP when the app starts and when you come back to it (agent must be running on Windows).</string>
-    <string name="settings_lan_security_note">No authentication in this build. Anyone on your LAN who can reach the agent URL can send keyboard combos. Use only on trusted networks.</string>
-    <string name="settings_lan_trust_ok">PC link: trusted (token accepted or not required).</string>
+    <string name="settings_lan_security_note">Use a trusted network. Pairing does not encrypt HTTP traffic.</string>
+    <string name="settings_lan_unpaired">Not paired</string>
+    <string name="settings_lan_unverified">Saved link, awaiting verification</string>
+    <string name="settings_lan_trust_ok">Pairing verified by the agent</string>
     <string name="settings_lan_trust_lost">PC link: not trusted — open Connect to computer and pair again, or use Forget link.</string>
     <string name="settings_lan_forget_link">Forget linked PC</string>
     <string name="lan_trust_invalid_summary">This phone’s saved link no longer matches the PC (token reset, different pairing, or host cleared). Connect again to re-pair.</string>
@@ -528,7 +530,7 @@
     <string name="settings_section_windows_pc">Windows PC</string>
     <string name="settings_section_mac">Mac</string>
     <string name="settings_slot_not_configured">Not configured — tap to set up</string>
-    <string name="settings_slot_healthy">Connected</string>
+    <string name="settings_slot_healthy">Agent reachable</string>
     <string name="settings_slot_retrying">Reconnecting…</string>
     <string name="settings_slot_offline">Not responding</string>
     <string name="settings_slot_trust_lost">Link expired — re-pair</string>

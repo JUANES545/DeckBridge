@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -122,6 +123,8 @@ class PcConnectionViewModel(
         viewModelScope.launch {
             combine(repository.lanAgentListScanState, repository.appState) { scan, app ->
                 Triple(scan, Companion.buildAgentList(scan, app), app)
+            }.distinctUntilChangedBy { (scan, agents, app) ->
+                Triple(scan, agents, app.activeSlot)
             }.collect { (scan, agents, app) ->
                 if (agents.isEmpty()) {
                     _agentRowUi.value = emptyMap()
@@ -163,7 +166,7 @@ class PcConnectionViewModel(
                                 agent = agent,
                                 myDeviceId = myId,
                                 savedHost = app.lanServerHost.trim(),
-                                persistedPairActive = app.lanPersistedPairActive,
+                                persistedPairActive = app.lanPersistedPairActive && app.lanServerPort == agent.httpPort,
                             )
                             _agentRowUi.update { it + (key to row) }
                         }
@@ -173,17 +176,13 @@ class PcConnectionViewModel(
         }
         viewModelScope.launch {
             delay(2_800)
-            val s = repository.appState.value
-            if (s.hostDeliveryChannel == HostDeliveryChannel.LAN &&
-                s.lanServerHost.isNotBlank() &&
-                s.lanHealthOk != true
-            ) {
+            if (repository.appState.value.activeSlot.awaitingLanReconnect) {
                 _reconnectSlow.value = true
             }
         }
         viewModelScope.launch {
             repository.appState.collect { s ->
-                if (s.lanHealthOk == true) {
+                if (!s.activeSlot.awaitingLanReconnect) {
                     _reconnectSlow.value = false
                 }
             }
@@ -240,7 +239,8 @@ class PcConnectionViewModel(
         _agentRowUi.value[agentKey(agent)] ?: LanAgentRowUiState.Unknown
 
     fun selectDiscoveredAgent(agent: LanDiscoveredAgent) {
-        when (val row = rowStateFor(agent)) {
+        when (rowStateFor(agent)) {
+            LanAgentRowUiState.Probing, LanAgentRowUiState.Offline, LanAgentRowUiState.Unknown -> return
             LanAgentRowUiState.LinkedOtherPhone -> {
                 _inlineMessageRes.value = R.string.connect_select_blocked_other
                 viewModelScope.launch {
@@ -267,7 +267,7 @@ class PcConnectionViewModel(
                 }
                 return
             }
-            else -> {
+            LanAgentRowUiState.ReadyToLink -> {
                 pairingPollJob?.cancel()
                 viewModelScope.launch {
                     runCatching {
@@ -304,7 +304,7 @@ class PcConnectionViewModel(
             host = agent.address,
             port = agent.httpPort,
         )
-        DeckBridgeLog.lan("pairing session=${created.sessionId} code=${created.pairingCode}")
+        DeckBridgeLog.lan("pairing session started")
         pollPairingUntilTerminal(created.sessionId, agent.label, agent.address, agent.httpPort)
     }
 

@@ -7,8 +7,9 @@ import android.os.Build
 import android.os.SystemClock
 import com.example.deckbridge.domain.model.LanDiscoveredAgent
 import com.example.deckbridge.logging.DeckBridgeLog
+import com.example.deckbridge.mac.MacBridgeServer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.DatagramPacket
@@ -42,6 +43,9 @@ object LanDiscovery {
     private const val SCAN_RESEND_INTERVAL_MS = 1_100L
 
     private fun magicPayload(): ByteArray = MAGIC.toByteArray(Charsets.UTF_8)
+
+    internal fun isLocalReceiver(host: String, port: Int, localIp: String?): Boolean =
+        port == MacBridgeServer.PORT && host.isNotBlank() && host == localIp
 
     private fun collectBroadcastTargets(): LinkedHashMap<String, Int> {
         val targets = LinkedHashMap<String, Int>()
@@ -102,11 +106,14 @@ object LanDiscovery {
         }
     }
 
-    private fun parseDiscoveredAgent(o: JSONObject, fallbackHttpPort: Int): LanDiscoveredAgent? {
-        if (!o.optBoolean("ok", false)) return null
+    internal fun parseDiscoveredAgent(o: JSONObject, fallbackHttpPort: Int, localIp: String?): LanDiscoveredAgent? {
+        if (!o.optBoolean("ok", false) || o.isAndroidBridge()) return null
         val ip = o.optString("ip", "").trim()
-        if (ip.isEmpty()) return null
-        val httpPort = o.optInt("port", fallbackHttpPort).coerceIn(1, 65_535)
+        if (ip.isEmpty() || ip == localIp || ip == "0.0.0.0" || ip.startsWith("127.") ||
+            ip.equals("localhost", true) || ip == "::1" || ip == "[::1]"
+        ) return null
+        val httpPort = o.optInt("port", fallbackHttpPort)
+        if (httpPort !in 1..65_535) return null
         val os = o.optString("agent_os", "").trim().takeIf { it.isNotEmpty() }
         return LanDiscoveredAgent(address = ip, httpPort = httpPort, displayName = null, agentOs = os)
     }
@@ -115,47 +122,8 @@ object LanDiscovery {
      * @param fallbackHttpPort used if the JSON response omits `port`
      * @return discovered agent or null if no agent answered in time
      */
-    suspend fun tryDiscover(context: Context, fallbackHttpPort: Int): LanDiscoveredAgent? = withContext(Dispatchers.IO) {
-        val payload = magicPayload()
-        val targets = collectBroadcastTargets()
-        DeckBridgeLog.lan(
-            "discovery tryDiscover targets=${targets.keys.joinToString()} port=$DISCOVERY_PORT payload=$MAGIC",
-        )
-        DatagramSocket().use { socket ->
-            bindDatagramSocketToActiveNetwork(context, socket)
-            socket.broadcast = true
-            socket.reuseAddress = true
-            socket.soTimeout = SOCKET_TIMEOUT_MS
-            repeat(3) { i ->
-                sendDiscoveryBurst(socket, payload, targets, "burst${i + 1}")
-                if (i < 2) delay(200)
-            }
-            val buf = ByteArray(MAX_PACKET)
-            val recv = DatagramPacket(buf, buf.size)
-            try {
-                socket.receive(recv)
-            } catch (_: SocketTimeoutException) {
-                DeckBridgeLog.lan("discovery tryDiscover: timeout (${SOCKET_TIMEOUT_MS}ms) no UDP reply")
-                return@withContext null
-            }
-            val json = String(recv.data, recv.offset, recv.length, Charsets.UTF_8).trim()
-            DeckBridgeLog.lan("discovery tryDiscover: reply from ${recv.address?.hostAddress}:${recv.port} len=${recv.length} body=${json.take(200)}")
-            val o = runCatching { JSONObject(json) }.getOrNull()
-            if (o == null) {
-                DeckBridgeLog.lan("discovery tryDiscover: JSON parse failed")
-                return@withContext null
-            }
-            val agent = parseDiscoveredAgent(o, fallbackHttpPort)
-            if (agent == null) {
-                DeckBridgeLog.lan("discovery tryDiscover: invalid agent JSON")
-                return@withContext null
-            }
-            DeckBridgeLog.lan(
-                "discovery tryDiscover: OK ip=${agent.address} httpPort=${agent.httpPort} agent_os=${agent.agentOs ?: "—"}",
-            )
-            agent
-        }
-    }
+    suspend fun tryDiscover(context: Context, fallbackHttpPort: Int, localIp: String?): LanDiscoveredAgent? =
+        scanAgents(context, fallbackHttpPort, localIp, SOCKET_TIMEOUT_MS.toLong(), firstOnly = true).firstOrNull()
 
     /**
      * Broadcasts periodically while listening until [totalListenMs] elapses.
@@ -164,8 +132,10 @@ object LanDiscovery {
     suspend fun scanAgents(
         context: Context,
         fallbackHttpPort: Int,
+        localIp: String?,
         totalListenMs: Long = SCAN_TOTAL_MS_DEFAULT,
         perPollTimeoutMs: Int = 550,
+        firstOnly: Boolean = false,
     ): List<LanDiscoveredAgent> = withContext(Dispatchers.IO) {
         val tScan0 = SystemClock.elapsedRealtime()
         val deadline = tScan0 + totalListenMs
@@ -180,11 +150,11 @@ object LanDiscovery {
             bindDatagramSocketToActiveNetwork(context, socket)
             socket.broadcast = true
             socket.reuseAddress = true
-            socket.soTimeout = perPollTimeoutMs.coerceAtLeast(100)
             var nextBurstAt = SystemClock.elapsedRealtime()
             var burstIndex = 0
             val buf = ByteArray(MAX_PACKET)
             while (SystemClock.elapsedRealtime() < deadline) {
+                ensureActive()
                 val now = SystemClock.elapsedRealtime()
                 if (now >= nextBurstAt) {
                     burstIndex += 1
@@ -192,6 +162,7 @@ object LanDiscovery {
                     nextBurstAt = now + SCAN_RESEND_INTERVAL_MS
                 }
                 val recv = DatagramPacket(buf, buf.size)
+                socket.soTimeout = (deadline - now).coerceIn(1L, perPollTimeoutMs.coerceAtLeast(100).toLong()).toInt()
                 try {
                     socket.receive(recv)
                 } catch (_: SocketTimeoutException) {
@@ -206,7 +177,7 @@ object LanDiscovery {
                     DeckBridgeLog.lan("discovery scanAgents: skip (invalid JSON)")
                     continue
                 }
-                val agent = parseDiscoveredAgent(o, fallbackHttpPort) ?: run {
+                val agent = parseDiscoveredAgent(o, fallbackHttpPort, localIp) ?: run {
                     DeckBridgeLog.lan("discovery scanAgents: skip (invalid payload)")
                     continue
                 }
@@ -214,6 +185,7 @@ object LanDiscovery {
                     "discovery scanAgents: agent ip=${agent.address} http=${agent.httpPort} agent_os=${agent.agentOs ?: "—"}",
                 )
                 found[agent.address] = agent
+                if (firstOnly) break
             }
         }
         val elapsed = SystemClock.elapsedRealtime() - tScan0

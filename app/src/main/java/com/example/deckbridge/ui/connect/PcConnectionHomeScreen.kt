@@ -105,6 +105,7 @@ fun PcConnectionHomeScreen(
     val inlineMsg by viewModel.inlineMessageRes.collectAsStateWithLifecycle()
     val addAnotherHost = viewModel.isAddAnotherHostContext
     val probeOs by viewModel.probeAgentOs.collectAsStateWithLifecycle()
+    val agentRows by viewModel.agentRowUi.collectAsStateWithLifecycle()
 
     LaunchedEffect(inlineMsg) {
         if (inlineMsg != null) {
@@ -329,8 +330,8 @@ fun PcConnectionHomeScreen(
                                     thickness = 1.dp,
                                 )
                             }
-                            val row = viewModel.rowStateFor(agent)
-                            val blocked = row == LanAgentRowUiState.LinkedOtherPhone
+                            val row = agentRows[viewModel.agentKey(agent)] ?: LanAgentRowUiState.Unknown
+                            val blocked = row != LanAgentRowUiState.ReadyToLink && row != LanAgentRowUiState.LinkedThisPhone
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()

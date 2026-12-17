@@ -339,8 +339,10 @@
     <string name="settings_lan_health_ok">Estado: correcto</string>
     <string name="settings_lan_health_fail">Estado: falló (¿misma Wi‑Fi? ¿agente en marcha? ¿firewall?)</string>
     <string name="settings_lan_auto_discover_hint">Con el modo LAN activo, DeckBridge busca tu PC por UDP al iniciar y al volver a la app (el agente debe estar abierto en Windows).</string>
-    <string name="settings_lan_security_note">Sin autenticación en esta versión. Cualquiera en tu LAN que alcance la URL del agente puede enviar combinaciones de teclado. Usa solo redes de confianza.</string>
-    <string name="settings_lan_trust_ok">Vínculo con el PC: de confianza (token aceptado o no requerido).</string>
+    <string name="settings_lan_security_note">Usa una red de confianza. El emparejamiento no cifra el tráfico HTTP.</string>
+    <string name="settings_lan_unpaired">Sin emparejar</string>
+    <string name="settings_lan_unverified">Vínculo guardado, pendiente de verificación</string>
+    <string name="settings_lan_trust_ok">Vínculo verificado por el agente</string>
     <string name="settings_lan_trust_lost">Vínculo con el PC: no de confianza — abre Conectar con el ordenador y vuelve a emparejar, o usa Olvidar vínculo.</string>
     <string name="settings_lan_forget_link">Olvidar PC vinculado</string>
     <string name="lan_trust_invalid_summary">El vínculo guardado en este móvil ya no coincide con el PC (token reiniciado, otro emparejamiento o host borrado). Conecta de nuevo para reemparejar.</string>
@@ -507,7 +509,7 @@
     <string name="settings_section_windows_pc">PC Windows</string>
     <string name="settings_section_mac">Mac</string>
     <string name="settings_slot_not_configured">Sin configurar — toca para configurar</string>
-    <string name="settings_slot_healthy">Conectado</string>
+    <string name="settings_slot_healthy">El agente responde</string>
     <string name="settings_slot_retrying">Reconectando…</string>
     <string name="settings_slot_offline">Sin respuesta</string>
     <string name="settings_slot_trust_lost">Vínculo expirado — vuelve a vincular</string>

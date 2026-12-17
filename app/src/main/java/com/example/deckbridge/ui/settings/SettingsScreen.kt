@@ -69,6 +69,7 @@ import com.example.deckbridge.domain.model.HostPlatform
 import com.example.deckbridge.domain.model.HostPlatformSource
 import com.example.deckbridge.domain.model.PhysicalKeyboardConnectionState
 import com.example.deckbridge.domain.model.PlatformSlotState
+import com.example.deckbridge.domain.model.LanLinkStatus
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -525,35 +526,47 @@ private fun SlotCard(
                 ) {
                     Text(stringResource(R.string.settings_lan_apply))
                 }
-                Button(onClick = onTest) {
+                Button(
+                    onClick = onTest,
+                    enabled = slot.host.isNotBlank() && hostDraft.trim() == slot.host && portDraft.toIntOrNull() == slot.port,
+                ) {
                     Text(stringResource(R.string.settings_lan_test_health))
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            text = when (slot.healthOk) {
-                null -> stringResource(R.string.settings_slot_not_configured)
-                true -> stringResource(R.string.settings_slot_healthy)
-                false -> if (slot.healthRetrying) stringResource(R.string.settings_slot_retrying) else stringResource(R.string.settings_slot_offline)
-            },
+            text = stringResource(
+                when {
+                    isBridgeChannel && slot.macBridgeClientAlive -> R.string.dash_mac_bridge_connected
+                    isBridgeChannel && slot.macBridgeServerRunning -> R.string.dash_mac_bridge_server_ready
+                    isBridgeChannel -> R.string.dash_mac_bridge_inactive
+                    slot.host.isBlank() -> R.string.settings_slot_not_configured
+                    slot.healthOk == null -> R.string.settings_lan_health_unknown
+                    slot.healthOk -> R.string.settings_slot_healthy
+                    slot.healthRetrying -> R.string.settings_slot_retrying
+                    else -> R.string.settings_slot_offline
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (slot.trustOk) {
-                stringResource(R.string.settings_lan_trust_ok)
-            } else {
-                stringResource(R.string.settings_slot_trust_lost)
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (slot.trustOk) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.error
-            },
-        )
+        if (!isBridgeChannel) {
+            Spacer(Modifier.height(6.dp))
+            val link = slot.lanLinkStatus
+            Text(
+                text = stringResource(
+                    when (link) {
+                        LanLinkStatus.EXPIRED -> R.string.settings_slot_trust_lost
+                        LanLinkStatus.UNPAIRED -> R.string.settings_lan_unpaired
+                        LanLinkStatus.UNVERIFIED -> R.string.settings_lan_unverified
+                        LanLinkStatus.VERIFIED -> R.string.settings_lan_trust_ok
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (link == LanLinkStatus.EXPIRED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (slot.pairActive) {
             Spacer(Modifier.height(10.dp))
             OutlinedButton(
@@ -563,7 +576,7 @@ private fun SlotCard(
                 Text(stringResource(R.string.settings_lan_forget_link))
             }
         }
-        if (slot.healthOk == false && !slot.healthDetail.isNullOrBlank()) {
+        if (!isBridgeChannel && slot.healthOk == false && !slot.healthDetail.isNullOrBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = slot.healthDetail,
@@ -572,12 +585,14 @@ private fun SlotCard(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.settings_lan_security_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-        )
+        if (!isBridgeChannel) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.settings_lan_security_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

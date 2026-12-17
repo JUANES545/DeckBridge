@@ -433,6 +433,7 @@ class DeckBridgeRepositoryImpl(
                 val agentList = LanDiscovery.scanAgents(
                     context = app,
                     fallbackHttpPort = fallbackPort,
+                    localIp = macBridgeServer.localWifiIp(),
                     totalListenMs = LanDiscovery.SCAN_TOTAL_MS_DEFAULT,
                 ).toMutableList()
                 mergePersistedLanEndpointsFromHealth(agentList)
@@ -1186,9 +1187,18 @@ class DeckBridgeRepositoryImpl(
     private suspend fun applyLanClientFromPersistedStore(platform: HostPlatform, reason: String) {
         dataStore.migrateLanPlatformSlotsFromLegacyIfNeeded()
         val p = platform.normalizeForLanPersistence()
-        val host = dataStore.readLanHostForPlatform(p)
-        val port = dataStore.readLanPortForPlatform(p)
+        var host = dataStore.readLanHostForPlatform(p)
+        var port = dataStore.readLanPortForPlatform(p)
         val pairTok = dataStore.readLanPairTokenForPlatform(p).trim().takeIf { it.isNotEmpty() }
+        // Earlier builds saved the phone's own UDP reply as an unpaired computer.
+        if (pairTok == null && port == MacBridgeServer.PORT &&
+            LanDiscovery.isLocalReceiver(host, port, macBridgeServer.localWifiIp())
+        ) {
+            host = ""
+            port = LanHostClient.DEFAULT_PORT
+            dataStore.writeLanHostForPlatform(p, host)
+            dataStore.writeLanPortForPlatform(p, port)
+        }
         val client = clientForPlatform(p)
         client.updateEndpoint(host, port)
         client.setPairToken(pairTok)
@@ -1260,33 +1270,25 @@ class DeckBridgeRepositoryImpl(
             return
         }
         val client = clientForPlatform(plat)
-        val savedTok = dataStore.readLanPairTokenForPlatform(plat).trim()
-        val savedHost = dataStore.readLanHostForPlatform(plat).trim()
-        if (savedTok.isNotEmpty() && savedHost.isNotEmpty()) {
-            DeckBridgeLog.lan("LAN reconnect slot=$plat: skip UDP overwrite, probing saved host $savedHost")
+        // A manual endpoint (including an unpaired localhost tunnel) takes priority over UDP.
+        if (client.host.isNotBlank()) {
             runLanHealthProbeForPlatform(plat)
             return
         }
-        val fallbackPort = dataStore.readLanPortForPlatform(plat)
-        val discovered = LanDiscovery.tryDiscover(app, fallbackPort)
-        if (discovered != null) {
-            val ip = discovered.address
-            val httpPort = discovered.httpPort
-            dataStore.writeLanHostForPlatform(plat, ip)
-            dataStore.writeLanPortForPlatform(plat, httpPort)
-            client.updateEndpoint(ip, httpPort)
-            _appState.updateSlotForPlatform(plat) {
-                copy(
-                    host = ip,
-                    port = httpPort,
-                    healthOk = null,
-                    healthDetail = null,
-                )
-            }
-            DeckBridgeLog.lan("UDP discover slot=$plat → http://$ip:$httpPort/ agent_os=${discovered.agentOs ?: "—"}")
-        } else {
-            DeckBridgeLog.lan("UDP discover slot=$plat → no reply (using saved ${client.baseUrlOrNull() ?: "—"})")
+        if (client.pairToken != null) return
+        val discovered = LanDiscovery.tryDiscover(app, client.port, macBridgeServer.localWifiIp()) ?: return
+        if (client.host.isNotBlank() || client.pairToken != null ||
+            dataStore.readLanHostForPlatform(plat).isNotBlank()
+        ) return
+        val ip = discovered.address
+        val httpPort = discovered.httpPort
+        dataStore.writeLanHostForPlatform(plat, ip)
+        dataStore.writeLanPortForPlatform(plat, httpPort)
+        client.updateEndpoint(ip, httpPort)
+        _appState.updateSlotForPlatform(plat) {
+            copy(host = ip, port = httpPort, healthOk = null, healthDetail = null)
         }
+        DeckBridgeLog.lan("UDP discover slot=$plat → http://$ip:$httpPort/ agent_os=${discovered.agentOs ?: "—"}")
         runLanHealthProbeForPlatform(plat)
     }
 
@@ -1344,8 +1346,22 @@ class DeckBridgeRepositoryImpl(
     private suspend fun runLanHealthProbeForPlatform(platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
         val client = clientForPlatform(p)
+        val target = client.baseUrlOrNull() ?: return
         val cb = circuitBreakerForPlatform(p)
         val result = client.getHealthDetailed()
+        if (client.baseUrlOrNull() != target) return
+        if (result.androidBridge) {
+            if (client.pairToken == null) {
+                dataStore.writeLanHostForPlatform(p, "")
+                dataStore.writeLanPortForPlatform(p, LanHostClient.DEFAULT_PORT)
+                client.updateEndpoint("", LanHostClient.DEFAULT_PORT)
+                _appState.updateSlotForPlatform(p) {
+                    copy(host = "", port = LanHostClient.DEFAULT_PORT, healthOk = null, healthDetail = null)
+                }
+            }
+            cancelLanHealthRetryLoop(p)
+            return
+        }
         if (result.httpOk) {
             cb.recordSuccess()
             applyLanHealthSuccess(result, p)
@@ -1487,6 +1503,8 @@ class DeckBridgeRepositoryImpl(
             val prevHost = dataStore.readLanHostForPlatform(p).trim()
             val prevPort = dataStore.readLanPortForPlatform(p)
             if (prevHost != host.trim() || prevPort != portClamped) {
+                cancelLanHealthRetryLoop(p)
+                circuitBreakerForPlatform(p).recordSuccess()
                 dataStore.writeLanPairTokenForPlatform(p, null)
                 clientForPlatform(p).setPairToken(null)
                 DeckBridgeLog.lan("LAN host/port changed slot=$p — pair token cleared")
@@ -1559,9 +1577,9 @@ class DeckBridgeRepositoryImpl(
             val winHost = dataStore.readLanHostForPlatform(HostPlatform.WINDOWS).trim()
             val macHost = dataStore.readLanHostForPlatform(HostPlatform.MAC).trim()
             val token = when {
-                h.equals(winHost, ignoreCase = true) ->
+                h.equals(winHost, ignoreCase = true) && port == dataStore.readLanPortForPlatform(HostPlatform.WINDOWS) ->
                     dataStore.readLanPairTokenForPlatform(HostPlatform.WINDOWS).trim().takeIf { it.isNotEmpty() }
-                h.equals(macHost, ignoreCase = true) ->
+                h.equals(macHost, ignoreCase = true) && port == dataStore.readLanPortForPlatform(HostPlatform.MAC) ->
                     dataStore.readLanPairTokenForPlatform(HostPlatform.MAC).trim().takeIf { it.isNotEmpty() }
                 else -> null
             }

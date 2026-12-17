@@ -29,6 +29,8 @@ Use separate pages for different tasks. You can keep a Windows computer and a Ma
 
 **Computer missing from discovery?** Check that the agent is running and the network allows devices to reach one another. Guest Wi-Fi often isolates clients. Try the QR code if the network blocks broadcasts.
 
+**Pair by address:** Open Settings, enter the computer name or IP and port under Windows PC or Mac (LAN), save the address and test the connection. A successful health check only confirms that the agent responds. Open **Link another computer**, wait for the scan to finish and select the saved computer. The app also checks saved addresses over HTTP, even when no UDP reply arrives. Approve the pairing code on the computer.
+
 **Pads stopped responding?** Check the active computer in Settings and refresh its connection. If the computer changed networks, run discovery again. If the agent no longer recognizes your phone, pair it again.
 
 [Agent setup and permissions](https://github.com/JUANES545/DeckBridgeAgent#readme) · [Android development](docs/android.md) · [Changelog](CHANGELOG.md)
