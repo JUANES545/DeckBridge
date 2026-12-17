@@ -4,7 +4,7 @@ package com.example.deckbridge.ui.connect
 
 import androidx.compose.foundation.layout.safeDrawingPadding
 import com.example.deckbridge.ui.touchClick
-import com.example.deckbridge.ui.trackButtonTouches
+import com.example.deckbridge.ui.ModalButtonTouches
 
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -235,15 +235,9 @@ fun PcConnectionHomeScreen(
                             fontSize = 15.sp,
                         )
                     }
-                } else if (app.lanPersistedPairActive && pairing == null) {
+                } else if (!addAnotherHost && app.lanPersistedPairActive && pairing == null) {
                     Text(
-                        text = stringResource(
-                            if (addAnotherHost) {
-                                R.string.connect_trust_banner_add_host
-                            } else {
-                                R.string.connect_trust_banner
-                            },
-                        ),
+                        text = stringResource(R.string.connect_trust_banner),
                         color = OnboardingTheme.textMuted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -426,22 +420,18 @@ fun PcConnectionHomeScreen(
                     }
                 }
                 } // end MAC_BRIDGE guard
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    text = stringResource(
-                        when {
-                            app.hostDeliveryChannel == HostDeliveryChannel.MAC_BRIDGE ->
-                                R.string.mac_bridge_connect_hint
-                            addAnotherHost -> R.string.connect_hint_add_host
-                            else -> R.string.connect_hint
-                        },
-                    ),
-                    color = OnboardingTheme.textMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                val bridge = app.hostDeliveryChannel == HostDeliveryChannel.MAC_BRIDGE
+                if (bridge || !addAnotherHost) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = stringResource(if (bridge) R.string.mac_bridge_connect_hint else R.string.connect_hint),
+                        color = OnboardingTheme.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Spacer(Modifier.height(22.dp))
                 onContinueWithoutPcLink?.let { skip ->
                     OnboardingSecondaryCta(
@@ -471,7 +461,6 @@ fun PcConnectionHomeScreen(
         pairing?.let { p ->
             PairingWaitDialog(
                 state = p,
-                addAnotherHostContext = addAnotherHost,
                 onDismiss = { viewModel.dismissPairing() },
             )
         }
@@ -627,11 +616,9 @@ private fun CircleIcon(icon: androidx.compose.ui.graphics.vector.ImageVector) {
 @Composable
 private fun PairingWaitDialog(
     state: PairingUiState,
-    addAnotherHostContext: Boolean,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         shape = FlowDialogShape,
         containerColor = OnboardingTheme.card,
@@ -658,13 +645,7 @@ private fun PairingWaitDialog(
                     )
                 } else {
                     Text(
-                        text = stringResource(
-                            if (addAnotherHostContext) {
-                                R.string.connect_pairing_body_add_host
-                            } else {
-                                R.string.connect_pairing_body
-                            },
-                        ),
+                        text = stringResource(R.string.connect_pairing_body),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                     )
@@ -689,11 +670,13 @@ private fun PairingWaitDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = touchClick(onDismiss)) {
-                Text(
-                    stringResource(R.string.connect_pairing_cancel),
-                    color = OnboardingTheme.accent,
-                )
+            ModalButtonTouches {
+                TextButton(onClick = touchClick(onDismiss)) {
+                    Text(
+                        stringResource(R.string.connect_pairing_cancel),
+                        color = OnboardingTheme.accent,
+                    )
+                }
             }
         },
     )
@@ -704,7 +687,6 @@ private fun ReconnectSlowDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         shape = FlowDialogShape,
         containerColor = OnboardingTheme.card,
@@ -724,8 +706,10 @@ private fun ReconnectSlowDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = touchClick(onDismiss)) {
-                Text(stringResource(R.string.connect_reconnect_cancel), color = OnboardingTheme.accent)
+            ModalButtonTouches {
+                TextButton(onClick = touchClick(onDismiss)) {
+                    Text(stringResource(R.string.connect_reconnect_cancel), color = OnboardingTheme.accent)
+                }
             }
         },
     )

@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,6 +42,24 @@ class ButtonFeedbackTest {
         touch.begin(true)
         assertFalse(touch.activate(false))
         assertFalse(touch.activate(true))
+    }
+
+    @Test
+    fun modalPulsesBeforeDismissalAndDoesNotShareTheOpeningTouch() {
+        val activity = ButtonTouch()
+        val sheet = ButtonTouch()
+        val events = mutableListOf<String>()
+        val pulse: () -> Unit = { events += "pulse" }
+        activity.begin(true)
+        activity.click(true, pulse) { events += "open" }
+        sheet.begin(true)
+        activity.end()
+        sheet.click(true, pulse) {
+            sheet.end()
+            events += "dismiss"
+        }
+        assertEquals(listOf("pulse", "open", "pulse", "dismiss"), events)
+        assertFalse(sheet.activate(true))
     }
 
     @Test

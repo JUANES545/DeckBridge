@@ -3,6 +3,7 @@ package com.example.deckbridge.ui
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -29,18 +30,41 @@ internal class ButtonTouch {
         end()
         return pulse
     }
+
+    fun click(enabled: Boolean, pulse: () -> Unit, onClick: () -> Unit) {
+        if (activate(enabled)) pulse()
+        onClick()
+    }
 }
 
 private val LocalButtonTouch = staticCompositionLocalOf<ButtonTouch?> { null }
 private val LocalFeedbackEnabled = staticCompositionLocalOf<() -> Boolean> { { false } }
+private val LocalButtonPulse = staticCompositionLocalOf<() -> Unit> { {} }
 
 @Composable
 internal fun ButtonFeedback(enabled: () -> Boolean, content: @Composable () -> Unit) {
+    // A modal's view can disappear on the same click. Keep the feedback target on the activity.
+    val host = LocalView.current
+    val pulse: () -> Unit = remember(host) {
+        {
+            host.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            Unit
+        }
+    }
     CompositionLocalProvider(
         LocalButtonTouch provides remember { ButtonTouch() },
         LocalFeedbackEnabled provides enabled,
+        LocalButtonPulse provides pulse,
         content = content,
     )
+}
+
+@Composable
+internal fun ModalButtonTouches(content: @Composable () -> Unit) {
+    // Sheets and dialogs dispatch in another window. Observe inside their content, not the draggable shell.
+    CompositionLocalProvider(LocalButtonTouch provides remember { ButtonTouch() }) {
+        Box(Modifier.trackButtonTouches()) { content() }
+    }
 }
 
 // Observe each Compose window without consuming events. Only the actual click callback pulses.
@@ -70,9 +94,6 @@ internal fun touchClick(onClick: () -> Unit): () -> Unit = touchClick(null, onCl
 internal fun touchClick(previewEnabled: Boolean?, onClick: () -> Unit): () -> Unit {
     val gesture = LocalButtonTouch.current ?: return onClick
     val enabled = LocalFeedbackEnabled.current
-    val view = LocalView.current
-    return {
-        if (gesture.activate(previewEnabled ?: enabled())) view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        onClick()
-    }
+    val pulse = LocalButtonPulse.current
+    return { gesture.click(previewEnabled ?: enabled(), pulse, onClick) }
 }

@@ -80,7 +80,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import com.example.deckbridge.ui.touchClick
-import com.example.deckbridge.ui.trackButtonTouches
+import com.example.deckbridge.ui.ModalButtonTouches
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -514,7 +514,6 @@ private fun PageManagementSheet(
     }
 
     ModalBottomSheet(
-        modifier = Modifier.trackButtonTouches(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
@@ -530,247 +529,249 @@ private fun PageManagementSheet(
     ) {
         // Single LazyColumn for the entire sheet: header + page rows (reorderable) + action footer.
         // This lets the sheet scroll naturally in landscape without nested-scroll conflicts.
-        LazyColumn(
-            state = lazyListState,
-            modifier = Modifier.fillMaxWidth().imePadding(),
-        ) {
-            // ── Header ───────────────────────────────────────────────────────
-            item(key = "header") {
-                Column(Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.deck_pages),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White.copy(alpha = 0.90f),
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                }
-            }
-
-            // ── Draggable page rows ───────────────────────────────────────────
-            items(pageItems.toList(), key = { it }) { pageIdx ->
-                ReorderableItem(reorderState, key = pageIdx) { isDragging ->
-                    val isActive = pageIdx == currentPage
-                    val rowBg = when {
-                        isDragging -> Color(0xFF1E1E2E)
-                        isActive   -> Color.White.copy(alpha = 0.04f)
-                        else       -> Color.Transparent
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(rowBg)
-                            .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (isActive) Color(0xFF3D62FF)
-                                    else Color.White.copy(alpha = 0.12f)
-                                ),
+        ModalButtonTouches {
+            LazyColumn(
+                state = lazyListState,
+                modifier = Modifier.fillMaxWidth().imePadding(),
+            ) {
+                // ── Header ───────────────────────────────────────────────────────
+                item(key = "header") {
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            text = stringResource(R.string.deck_pages),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White.copy(alpha = 0.90f),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                         )
-                        Spacer(Modifier.width(14.dp))
-                        val displayName = pageNames.getOrNull(pageIdx)?.ifBlank { null }
-                        val isEditing = editingPageIdx == pageIdx
-                        val focusRequester = remember { FocusRequester() }
-                        // True only after the field has actually received focus — prevents
-                        // onFocusChanged(false) on first composition from calling commitEdit().
-                        var wasFocused by remember { mutableStateOf(false) }
-                        LaunchedEffect(isEditing) {
-                            if (isEditing) {
-                                kotlinx.coroutines.delay(80)
-                                try { focusRequester.requestFocus() } catch (_: Exception) { }
-                            } else {
-                                wasFocused = false
-                            }
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                    }
+                }
+
+                // ── Draggable page rows ───────────────────────────────────────────
+                items(pageItems.toList(), key = { it }) { pageIdx ->
+                    ReorderableItem(reorderState, key = pageIdx) { isDragging ->
+                        val isActive = pageIdx == currentPage
+                        val rowBg = when {
+                            isDragging -> Color(0xFF1E1E2E)
+                            isActive   -> Color.White.copy(alpha = 0.04f)
+                            else       -> Color.Transparent
                         }
-                        if (isEditing) {
-                            // ── Inline text field ─────────────────────────────
-                            BasicTextField(
-                                value = editingNameText,
-                                onValueChange = { editingNameText = it },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(
-                                    capitalization = KeyboardCapitalization.Sentences,
-                                    imeAction = ImeAction.Done,
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onDone = { commitEdit(); focusManager.clearFocus() },
-                                ),
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = Color.White.copy(alpha = 0.90f),
-                                ),
-                                cursorBrush = SolidColor(Color(0xFF3D62FF)),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(rowBg)
+                                .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester)
-                                    .onFocusChanged { fs ->
-                                        if (fs.isFocused) wasFocused = true
-                                        else if (wasFocused) { wasFocused = false; commitEdit() }
-                                    },
-                                decorationBox = { innerTextField ->
-                                    Column(Modifier.fillMaxWidth()) {
-                                        Box(Modifier.padding(bottom = 3.dp)) {
-                                            if (editingNameText.isEmpty()) {
-                                                Text(
-                                                    text = stringResource(R.string.deck_name_page),
-                                                    style = MaterialTheme.typography.bodyLarge,
-                                                    color = Color.White.copy(alpha = 0.25f),
-                                                )
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isActive) Color(0xFF3D62FF)
+                                        else Color.White.copy(alpha = 0.12f)
+                                    ),
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            val displayName = pageNames.getOrNull(pageIdx)?.ifBlank { null }
+                            val isEditing = editingPageIdx == pageIdx
+                            val focusRequester = remember { FocusRequester() }
+                            // True only after the field has actually received focus — prevents
+                            // onFocusChanged(false) on first composition from calling commitEdit().
+                            var wasFocused by remember { mutableStateOf(false) }
+                            LaunchedEffect(isEditing) {
+                                if (isEditing) {
+                                    kotlinx.coroutines.delay(80)
+                                    try { focusRequester.requestFocus() } catch (_: Exception) { }
+                                } else {
+                                    wasFocused = false
+                                }
+                            }
+                            if (isEditing) {
+                                // ── Inline text field ─────────────────────────────
+                                BasicTextField(
+                                    value = editingNameText,
+                                    onValueChange = { editingNameText = it },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Sentences,
+                                        imeAction = ImeAction.Done,
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { commitEdit(); focusManager.clearFocus() },
+                                    ),
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = Color.White.copy(alpha = 0.90f),
+                                    ),
+                                    cursorBrush = SolidColor(Color(0xFF3D62FF)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .focusRequester(focusRequester)
+                                        .onFocusChanged { fs ->
+                                            if (fs.isFocused) wasFocused = true
+                                            else if (wasFocused) { wasFocused = false; commitEdit() }
+                                        },
+                                    decorationBox = { innerTextField ->
+                                        Column(Modifier.fillMaxWidth()) {
+                                            Box(Modifier.padding(bottom = 3.dp)) {
+                                                if (editingNameText.isEmpty()) {
+                                                    Text(
+                                                        text = stringResource(R.string.deck_name_page),
+                                                        style = MaterialTheme.typography.bodyLarge,
+                                                        color = Color.White.copy(alpha = 0.25f),
+                                                    )
+                                                }
+                                                innerTextField()
                                             }
-                                            innerTextField()
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(1.5.dp)
+                                                    .background(Color(0xFF3D62FF).copy(alpha = 0.70f)),
+                                            )
                                         }
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .height(1.5.dp)
-                                                .background(Color(0xFF3D62FF).copy(alpha = 0.70f)),
+                                    },
+                                )
+                            } else {
+                                // ── Tappable name display ─────────────────────────
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clickable(role = Role.Button, onClick = touchClick {
+                                            editingNameText = pageNames.getOrNull(pageIdx) ?: ""
+                                            editingPageIdx = pageIdx
+                                        }),
+                                    verticalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        text = displayName ?: stringResource(R.string.deck_page_number, pageIdx + 1),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = Color.White.copy(alpha = if (isActive) 0.90f else 0.60f),
+                                    )
+                                    if (displayName != null) {
+                                        Text(
+                                            text = stringResource(R.string.deck_page_number, pageIdx + 1),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.30f),
+                                        )
+                                    } else {
+                                        Text(
+                                            text = stringResource(R.string.deck_name_page),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color.White.copy(alpha = 0.70f),
                                         )
                                     }
-                                },
-                            )
-                        } else {
-                            // ── Tappable name display ─────────────────────────
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button, onClick = touchClick {
-                                        editingNameText = pageNames.getOrNull(pageIdx) ?: ""
-                                        editingPageIdx = pageIdx
-                                    }),
-                                verticalArrangement = Arrangement.Center,
-                            ) {
-                                Text(
-                                    text = displayName ?: stringResource(R.string.deck_page_number, pageIdx + 1),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = Color.White.copy(alpha = if (isActive) 0.90f else 0.60f),
-                                )
-                                if (displayName != null) {
-                                    Text(
-                                        text = stringResource(R.string.deck_page_number, pageIdx + 1),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.30f),
-                                    )
-                                } else {
-                                    Text(
-                                        text = stringResource(R.string.deck_name_page),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = Color.White.copy(alpha = 0.70f),
+                                }
+                            }
+                            if (pageCount > 1) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .draggableHandle(
+                                            onDragStopped = {
+                                                val newOrder = pageItems.toList()
+                                                val original = (0 until pageCount).toList()
+                                                if (newOrder != original) onReorderPage(newOrder)
+                                            },
+                                        ),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = stringResource(R.string.deck_reorder_page),
+                                        tint = Color.White.copy(alpha = 0.35f),
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
                         }
-                        if (pageCount > 1) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .draggableHandle(
-                                        onDragStopped = {
-                                            val newOrder = pageItems.toList()
-                                            val original = (0 until pageCount).toList()
-                                            if (newOrder != original) onReorderPage(newOrder)
-                                        },
-                                    ),
-                            ) {
+                    }
+                }
+
+                // ── Audio page row (non-draggable, always at end when present) ────
+                if (audioPageIndex != null) {
+                    item(key = "audio_page") {
+                        val isAudioActive = currentPage == audioPageIndex
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isAudioActive) Color.White.copy(alpha = 0.04f) else Color.Transparent)
+                                .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LaptopMac,
+                                contentDescription = null,
+                                tint = if (isAudioActive) Color(0xFF3D62FF) else Color.White.copy(alpha = 0.35f),
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.deck_audio_outputs),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = if (isAudioActive) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = Color.White.copy(alpha = if (isAudioActive) 0.90f else 0.60f),
+                                )
+                                Text(
+                                    text = stringResource(R.string.deck_audio_outputs_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.30f),
+                                )
+                            }
+                            IconButton(onClick = touchClick(onDeleteAudioPage), modifier = Modifier.size(48.dp)) {
                                 Icon(
-                                    imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = stringResource(R.string.deck_reorder_page),
-                                    tint = Color.White.copy(alpha = 0.35f),
-                                    modifier = Modifier.size(20.dp),
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.deck_remove_audio),
+                                    tint = Color(0xFFFF6B5A).copy(alpha = 0.70f),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
                 }
-            }
 
-            // ── Audio page row (non-draggable, always at end when present) ────
-            if (audioPageIndex != null) {
-                item(key = "audio_page") {
-                    val isAudioActive = currentPage == audioPageIndex
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(if (isAudioActive) Color.White.copy(alpha = 0.04f) else Color.Transparent)
-                            .padding(start = 20.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.LaptopMac,
-                            contentDescription = null,
-                            tint = if (isAudioActive) Color(0xFF3D62FF) else Color.White.copy(alpha = 0.35f),
-                            modifier = Modifier.size(18.dp),
+                // ── Action footer ─────────────────────────────────────────────────
+                item(key = "footer") {
+                    Column(Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                        Spacer(Modifier.height(4.dp))
+                        SheetActionRow(
+                            icon = Icons.Outlined.Add,
+                            label = stringResource(R.string.deck_add_page),
+                            subtitle = stringResource(R.string.deck_page_count, userPageCount, com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES),
+                            enabled = canAdd,
+                            onClick = onAddPage,
                         )
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.deck_audio_outputs),
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (isAudioActive) FontWeight.SemiBold else FontWeight.Normal,
-                                color = Color.White.copy(alpha = if (isAudioActive) 0.90f else 0.60f),
-                            )
-                            Text(
-                                text = stringResource(R.string.deck_audio_outputs_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.30f),
-                            )
-                        }
-                        IconButton(onClick = touchClick(onDeleteAudioPage), modifier = Modifier.size(48.dp)) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.deck_remove_audio),
-                                tint = Color(0xFFFF6B5A).copy(alpha = 0.70f),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                        SheetActionRow(
+                            icon = Icons.Outlined.ContentCopy,
+                            label = stringResource(R.string.deck_duplicate_page),
+                            subtitle = stringResource(when {
+                                currentPage == audioPageIndex -> R.string.deck_audio_no_duplicate
+                                canAdd -> R.string.deck_duplicate_hint
+                                else -> R.string.deck_limit
+                            }),
+                            enabled = canAdd && currentPage != audioPageIndex,
+                            onClick = onDuplicatePage,
+                        )
+                        SheetActionRow(
+                            icon = Icons.Outlined.Delete,
+                            label = stringResource(R.string.deck_delete_page),
+                            subtitle = stringResource(when {
+                                currentPage == audioPageIndex -> R.string.deck_remove_audio_hint
+                                canDelete -> R.string.deck_delete_hint
+                                else -> R.string.deck_last_page
+                            }),
+                            enabled = canDelete,
+                            isDestructive = true,
+                            onClick = onDeletePage,
+                        )
+                        Spacer(Modifier.height(32.dp))
                     }
-                }
-            }
-
-            // ── Action footer ─────────────────────────────────────────────────
-            item(key = "footer") {
-                Column(Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    Spacer(Modifier.height(4.dp))
-                    SheetActionRow(
-                        icon = Icons.Outlined.Add,
-                        label = stringResource(R.string.deck_add_page),
-                        subtitle = stringResource(R.string.deck_page_count, userPageCount, com.example.deckbridge.domain.deck.DeckPagesPersisted.MAX_PAGES),
-                        enabled = canAdd,
-                        onClick = onAddPage,
-                    )
-                    SheetActionRow(
-                        icon = Icons.Outlined.ContentCopy,
-                        label = stringResource(R.string.deck_duplicate_page),
-                        subtitle = stringResource(when {
-                            currentPage == audioPageIndex -> R.string.deck_audio_no_duplicate
-                            canAdd -> R.string.deck_duplicate_hint
-                            else -> R.string.deck_limit
-                        }),
-                        enabled = canAdd && currentPage != audioPageIndex,
-                        onClick = onDuplicatePage,
-                    )
-                    SheetActionRow(
-                        icon = Icons.Outlined.Delete,
-                        label = stringResource(R.string.deck_delete_page),
-                        subtitle = stringResource(when {
-                            currentPage == audioPageIndex -> R.string.deck_remove_audio_hint
-                            canDelete -> R.string.deck_delete_hint
-                            else -> R.string.deck_last_page
-                        }),
-                        enabled = canDelete,
-                        isDestructive = true,
-                        onClick = onDeletePage,
-                    )
-                    Spacer(Modifier.height(32.dp))
                 }
             }
         }
