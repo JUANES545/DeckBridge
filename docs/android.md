@@ -1,0 +1,19 @@
+# Android development
+
+Use JDK 17, Android SDK Platform 36.1 and the checked-in Gradle wrapper. The `:app` module targets Android 7.0 (API 24) and later.
+
+```sh
+./gradlew :app:test :app:lintDebug :app:assembleDebug
+```
+
+On Windows, use `.\gradlew.bat` instead of `./gradlew`. The debug APK is in `app/build/outputs/apk/debug/`. [Android CI](../.github/workflows/android.yml) runs the JVM tests for both build types, debug lint and the debug build. Hardware calibration, camera pairing and desktop actions require physical devices.
+
+For release signing, follow [`keystore.properties.example`](../keystore.properties.example). Keep `keystore.properties` and `keystore/` out of Git. Debug builds do not need release credentials.
+
+## Action delivery
+
+`DeckBridgeApplication` wires the Windows and Mac clients independently. `DeckBridgeRepositoryImpl` stores layouts and host preferences in DataStore. `PlatformActionResolver` translates a pad or knob action for the selected computer. `HostDeliveryRouter` selects LAN delivery or the optional Mac bridge.
+
+On a trusted LAN, discovery uses UDP port `8766`. The [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#readme) listens for HTTP health checks, pairing and actions on port `8765` by default. Pairing authenticates the phone but does not encrypt HTTP traffic. Keep these ports off the public internet.
+
+After three consecutive failures, the app pauses LAN actions for that computer for 30 seconds. The next action can probe the connection. A successful health check clears the pause early. The app does not replay skipped actions.

@@ -1,100 +1,31 @@
-# DeckBridge
-
-**DeckBridge** turns your Android phone into the control surface for a **hardware-style macro deck**—while **host agents** on your Windows or macOS machine receive actions over the **LAN** and drive the desktop for you.
-
-Pair once with a short **onboarding** flow, link a computer via **QR / discovery**, and use the **live mirror** to see pad highlights, knobs, and host context at a glance. The app is built for a **two-device story**: phone as deck, PC or Mac as execution host.
-
 <p align="center">
-  <a href="https://github.com/JUANES545/DeckBridge/releases/latest">
-    <img src="https://img.shields.io/github/v/release/JUANES545/DeckBridge?color=3DDC84&label=Download%20latest%20APK&logo=android&logoColor=white&style=for-the-badge" alt="Download latest DeckBridge APK from GitHub Releases" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/JUANES545/DeckBridge/releases/latest">
-    <img src="https://img.shields.io/github/release-date/JUANES545/DeckBridge?label=Released&logo=github&style=for-the-badge" alt="Latest release date" />
-  </a>
+  <img src="app/src/main/res/drawable-nodpi/deckbridge.png" width="116" alt="" />
 </p>
 
-> **Stable build:** always grab the APK from **[Releases → Latest](https://github.com/JUANES545/DeckBridge/releases/latest)**. Version and release notes live next to the download.
+# DeckBridge
 
----
+Turn an Android phone into a shortcut deck for Windows or macOS. Tap a pad to pause music, switch tracks or run a keyboard shortcut. If you use a physical macropad, calibrate its keys and knobs and watch the matching controls light up on your phone.
 
-## Host agents (ready flow)
+**[Download the Android APK](https://github.com/JUANES545/DeckBridge/releases/latest)** · **[Get DeckBridge Agent for your computer](https://github.com/JUANES545/DeckBridgeAgent/releases/latest)**
 
-DeckBridge is designed around **first-party host agents** on the same network:
+## See how it works
 
-| Capability | What you get |
-|------------|----------------|
-| **Discovery** | UDP broadcast on **8766** to find agents on Wi‑Fi |
-| **Control plane** | HTTP to the agent (default **8765**) for health, pairing, and action delivery |
-| **Pairing** | Guided **PC connection** flow with **QR** payload handoff so the phone trusts the right host |
-| **Trust & recovery** | Settings let you refresh endpoints, re-run discovery, and open **“add another computer”** when you change machines |
+Illustrated walkthrough, 24 seconds. This is an animation, not a screen recording.
 
-Each agent lives in its own repository:
+https://github.com/user-attachments/assets/c0245fab-afc5-4aa8-a64e-263c72684ed2
 
-| Platform | Repository | Latest release |
-|----------|-----------|---------------|
-| **Windows + macOS** | [DeckBridgeAgent](https://github.com/JUANES545/DeckBridgeAgent) | [Releases](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) |
+## Pair your first computer
 
-This repo ships **only the Android app** (`:app`).
+1. Install DeckBridge on Android 7.0 or later. Start [DeckBridge Agent](https://github.com/JUANES545/DeckBridgeAgent) on your computer.
+2. Connect both devices to the same trusted local network. On your phone, open the computer connection screen and scan the QR code from the agent. You can also use network discovery.
+3. Confirm the pairing on your computer. Start playing music, then tap the play/pause pad on your phone to check the connection.
 
-```mermaid
-flowchart TB
-  subgraph Phone["📱 DeckBridge (Android)"]
-    UI[Dashboard + mirror]
-    DISC[LAN discovery :8766]
-    HTTP[HTTP client :8765]
-    QR[QR pairing]
-    UI --> DISC
-    UI --> HTTP
-    UI --> QR
-  end
-  subgraph Host["💻 Host agent (Windows / macOS)"]
-    AG[HTTP agent]
-    DESK[Desktop automation]
-    AG --> DESK
-  end
-  DISC -.->|same Wi‑Fi| AG
-  HTTP -->|actions + health| AG
-  QR -.->|trust payload| AG
-```
+Use separate pages for different tasks. You can keep a Windows computer and a Mac paired and switch between them without rebuilding your deck.
 
----
+## Connection help
 
-## User flow
+**Computer missing from discovery?** Check that the agent is running and the network allows devices to reach one another. Guest Wi-Fi often isolates clients. Try the QR code if the network blocks broadcasts.
 
-```mermaid
-flowchart LR
-  A[Install APK] --> B[Onboarding]
-  B --> C{Link PC now?}
-  C -->|QR / discovery| D[Trusted host agent]
-  C -->|Later| E[Dashboard]
-  D --> E
-  E --> F[Settings / add host / health]
-```
+**Pads stopped responding?** Check the active computer in Settings and refresh its connection. If the computer changed networks, run discovery again. If the agent no longer recognizes your phone, pair it again.
 
----
-
-## USB gadget HID (optional, advanced)
-
-Some builds can probe **USB gadget HID** nodes (`hidg*`) for **direct keyboard injection** when the kernel exposes writable devices. That path is **fragile and device-specific**—it is aimed at **privileged / root-capable** setups and is **not** required for the normal **LAN agent** experience. Most users should rely on **Wi‑Fi + host agent** only.
-
----
-
-## Build from source
-
-```bash
-./gradlew :app:assembleDebug
-```
-
-Release signing uses `keystore.properties` + `keystore/` (see `keystore.properties.example`); those files stay **out of git**.
-
-```bash
-./gradlew :app:assembleRelease
-```
-
----
-
-## Changelog & releases
-
-Human-readable history: [`CHANGELOG.md`](CHANGELOG.md).  
-GitHub Releases attach a **signed APK** for each stable tag (see **Download latest APK** above).
+[Agent setup and permissions](https://github.com/JUANES545/DeckBridgeAgent#readme) · [Android development](docs/android.md) · [Changelog](CHANGELOG.md)
