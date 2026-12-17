@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -139,7 +141,9 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
     }
     state.status?.let { status ->
         Text("Android ${BuildConfig.VERSION_NAME} · Agent ${status.version ?: "—"} · ${status.agentOs} · Studio v1 · ${status.latencyMs} ms")
-        Text("${stringResource(R.string.studio_volume)}: ${status.volume?.let { "$it%" } ?: "—"} · ${status.playback ?: "—"}")
+        val playback = MediaIndicator.playback(status.playback)
+        val sound = MediaIndicator.sound(status.muted)
+        Text("${stringResource(R.string.studio_volume)}: ${status.volume?.let { "$it%" } ?: "—"} · ${playback?.let { stringResource(it.label) } ?: "—"}")
         if ("test_echo" in status.capabilities) {
             StudioButton(R.string.studio_echo) { perform { studio.send(JSONObject().put("type", "test_echo")) } }
         }
@@ -155,10 +159,18 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
         if ("media" in status.capabilities) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((action, label) in listOf("mute" to R.string.deck_action_mute, "play_pause" to R.string.grid_edit_media_play_pause)) {
+                    val indicator = if (action == "mute") sound else playback
                     FilterChip(
-                        selected = if (action == "mute") status.muted == true else status.playback == "playing",
+                        selected = indicator == MediaIndicator.MUTED || indicator == MediaIndicator.PLAYING,
                         onClick = touchClick { perform { studio.send(JSONObject().put("type", "media").put("action", action)) } },
                         label = { Text(stringResource(label)) },
+                        leadingIcon = indicator?.let { media ->
+                            @Composable {
+                                Icon(media.icon, stringResource(media.label),
+                                    Modifier.size(22.dp).background(MediaIndicator.background, CircleShape).padding(2.dp),
+                                    tint = media.tint)
+                            }
+                        },
                     )
                 }
             }

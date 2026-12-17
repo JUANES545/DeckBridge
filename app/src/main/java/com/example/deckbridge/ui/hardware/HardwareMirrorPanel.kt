@@ -29,6 +29,8 @@ import com.example.deckbridge.domain.deck.DeckGridLayoutPersisted
 import com.example.deckbridge.domain.deck.DeckStyle
 import com.example.deckbridge.domain.deck.DeckTheme
 import com.example.deckbridge.ui.studio.StudioIcon
+import com.example.deckbridge.ui.studio.MediaIndicator
+import androidx.compose.material3.Icon
 import com.example.deckbridge.ui.studio.studioTile
 import com.example.deckbridge.data.deck.StudioImage
 import com.example.deckbridge.studio.StudioStatus
@@ -224,15 +226,14 @@ fun HardwareMirrorPanel(
                         val slot = slots[idx]
                         val cell = grid?.buttons?.getOrNull(idx)
                         val gestures = cell?.gestures.orEmpty()
+                        val indicator = when (cell?.intentId) {
+                            "deck.intent.media.mute" -> MediaIndicator.sound(status?.muted)
+                            "deck.intent.media.play_pause" -> MediaIndicator.playback(status?.playback)
+                            else -> null
+                        }.takeIf { "tap" !in gestures && slot.deckButtonId.isNotBlank() }
                         val statusLabel = when (cell?.intentId) {
                             "deck.intent.media.vol_up", "deck.intent.media.vol_down" -> status?.volume?.let { "$it%" }
-                            "deck.intent.media.mute" -> status?.muted?.let { stringResource(if (it) R.string.studio_muted else R.string.studio_audible) }
-                            "deck.intent.media.play_pause" -> status?.playback?.let { stringResource(when (it) {
-                                "playing" -> R.string.studio_playing
-                                "paused" -> R.string.studio_paused
-                                else -> R.string.studio_stopped
-                            }) }
-                            else -> null
+                            else -> indicator?.let { stringResource(it.label) }
                         }
                         PadKeyTile(
                             slot = slot,
@@ -241,6 +242,7 @@ fun HardwareMirrorPanel(
                             style = style,
                             tint = cell?.color,
                             liveLabel = statusLabel.takeIf { "tap" !in gestures },
+                            indicator = indicator,
                             compact = columns >= 4 || rows >= 5,
                             empty = cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
                                 cell.gestures.isEmpty() && cell.label.isBlank(),
@@ -934,6 +936,7 @@ private fun PadKeyTile(
     compact: Boolean = false,
     empty: Boolean = false,
     liveLabel: String? = null,
+    indicator: MediaIndicator? = null,
     tokens: MirrorLayoutTokens,
     modifier: Modifier = Modifier,
 ) {
@@ -1060,7 +1063,7 @@ private fun PadKeyTile(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(tokens.padColumnGap),
             ) {
-                // Media / thumbnail region — replace with AsyncImage / SubcomposeAsyncImage later
+                val customIcon = slot.iconToken?.startsWith(StudioImage.PREFIX) == true
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1080,8 +1083,15 @@ private fun PadKeyTile(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (slot.iconToken?.startsWith(StudioImage.PREFIX) == true) {
+                    if (customIcon && slot.iconToken != null) {
                         StudioIcon(slot.iconToken, Modifier.fillMaxSize())
+                    } else if (indicator != null) {
+                        Icon(
+                            indicator.icon,
+                            contentDescription = null,
+                            tint = indicator.tint,
+                            modifier = Modifier.size(36.dp).background(MediaIndicator.background, CircleShape).padding(4.dp),
+                        )
                     } else Text(
                         text = deckGridSlotGlyph(slot.iconToken),
                         style = glyphStyle,
@@ -1106,7 +1116,18 @@ private fun PadKeyTile(
                         MaterialTheme.colorScheme.onSurface
                     },
                 )
-                if (liveLabel != null || (!compact && slot.shortcutHint.isNotBlank())) Text(
+                if (indicator != null && liveLabel != null) {
+                    Row(
+                        modifier = Modifier.background(MediaIndicator.background, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        if (customIcon) Icon(indicator.icon, null, Modifier.size(16.dp), tint = indicator.tint)
+                        Text(liveLabel, style = MaterialTheme.typography.labelSmall, color = indicator.tint,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                } else if (liveLabel != null || (!compact && slot.shortcutHint.isNotBlank())) Text(
                     text = liveLabel ?: slot.shortcutHint,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
