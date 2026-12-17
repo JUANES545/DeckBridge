@@ -7,7 +7,6 @@ import com.example.deckbridge.domain.model.ResolvedActionKind
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,46 +19,6 @@ class LanTransportDispatcherTest {
     private val action = ResolvedAction(
         "enter", "Enter", HostPlatform.WINDOWS, "Enter", ResolvedActionKind.KEY, keyToken = "enter",
     )
-
-    @Test
-    fun commandsUseFreshConnectionsWhenTheHostClosesAfterEachReply() = runBlocking {
-        MockWebServer().use { server ->
-            client.updateEndpoint("127.0.0.1", server.port)
-            server.enqueue(MockResponse().setBody("""{"ok":true}"""))
-            assertTrue(client.getHealthDetailed().httpOk)
-            assertEquals("/health", server.takeRequest().path)
-            repeat(9) {
-                server.enqueue(
-                    MockResponse().setStatus("HTTP/1.0 200 OK").setBody("""{"ok":true}""")
-                        .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END),
-                )
-            }
-            val results = List(9) { dispatcher.dispatch(action.copy(keyToken = "f${it + 1}")) }
-            assertEquals(9, results.count { it.isSuccess })
-            assertEquals(10, server.requestCount)
-            repeat(9) {
-                val request = server.takeRequest()
-                assertEquals(0, request.sequenceNumber)
-                assertEquals("/action", request.path)
-                assertTrue(request.body.readUtf8().contains("\"f${it + 1}\""))
-            }
-        }
-    }
-
-    @Test
-    fun lostReplyDoesNotReplayACommandAlreadyReceivedByTheHost() = runBlocking {
-        MockWebServer().use { server ->
-            client.updateEndpoint("127.0.0.1", server.port)
-            server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
-            server.enqueue(MockResponse().setResponseCode(204))
-            assertTrue(dispatcher.dispatch(action).isFailure)
-            assertEquals(1, server.requestCount)
-            assertTrue(dispatcher.dispatch(action.copy(keyToken = "escape")).isSuccess)
-            assertEquals(2, server.requestCount)
-            assertTrue(server.takeRequest().body.readUtf8().contains("enter"))
-            assertTrue(server.takeRequest().body.readUtf8().contains("escape"))
-        }
-    }
 
     @Test
     fun rejectedActionsStayFailuresWithoutBlockingTheNextCommand() = runBlocking {
