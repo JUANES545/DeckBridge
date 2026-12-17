@@ -8,7 +8,10 @@
     <string name="studio_rejected">Acción rechazada</string>
     <string name="studio_unknown">Resultado incierto. Revisa el equipo antes de repetir.</string>
     <string name="studio_host_error">Falló la solicitud de Studio</string>
-    <string name="studio_tls_hint">HTTPS por LAN o Tailscale. Empareja y elige una dirección para enviar los controles. La selección solo dura esta sesión.</string>
+    <string name="studio_tls_hint">HTTPS por LAN o Tailscale. El equipo elegido sigue activo al reiniciar. No se cambia automáticamente a HTTP.</string>
+    <string name="studio_tls_date">El certificado está fuera de su periodo de validez. Revisa la fecha, la hora y la zona horaria de ambos dispositivos.</string>
+    <string name="studio_tls_failed">No se pudo verificar el certificado. Revisa la dirección y la huella.</string>
+    <string name="studio_locked">Envío en pausa. Selecciona un equipo seguro o vuelve explícitamente a las conexiones habituales.</string>
     <string name="studio_forget">Olvidar</string>
     <string name="studio_legacy">Volver a las conexiones habituales</string>
     <string name="studio_volume">Volumen</string>

@@ -14,11 +14,17 @@ import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
 import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
 import java.security.cert.X509Certificate
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
+
+internal fun Throwable.isCertificateDateError() = generateSequence(this) { it.cause }.take(12).any {
+    it is CertificateNotYetValidException || it is CertificateExpiredException
+}
 
 data class StudioHost(val address: String, val port: Int, val fingerprint: String) {
     init {

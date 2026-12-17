@@ -20,6 +20,27 @@ class StudioTransportTest {
     private val host = StudioHost("127.0.0.1", 8768, fp)
     private val invite = "deckbridge://studio?v=1&h=100.64.0.1&p=8768&fp=$fp&invite=${"a".repeat(32)}"
 
+    @Test fun clockFailuresSurviveTlsWrappingWithoutMatchingErrorText() {
+        val error = javax.net.ssl.SSLHandshakeException("handshake")
+        error.initCause(CertificateException("invalid", java.security.cert.CertificateNotYetValidException()))
+        assertTrue(error.isCertificateDateError())
+        assertTrue(java.security.cert.CertificateExpiredException().isCertificateDateError())
+        assertFalse(CertificateException("Expired").isCertificateDateError())
+    }
+
+    @Test fun restartingNeverSelectsHttpForMissingOrUnavailableStudioTargets() {
+        val vault = JSONObject()
+        assertEquals(StudioRoute.STANDARD, storedRoute(vault))
+        vault.put(fp, JSONObject())
+        assertEquals(StudioRoute.LOCKED, storedRoute(vault))
+        vault.put("selected", fp)
+        assertEquals(StudioRoute.SECURE, storedRoute(JSONObject(vault.toString())))
+        vault.remove(fp)
+        assertEquals(StudioRoute.LOCKED, storedRoute(vault))
+        vault.put("selected", "standard")
+        assertEquals(StudioRoute.STANDARD, storedRoute(vault))
+    }
+
     @Test fun studioInvitesCannotFallBackToLegacyHttp() {
         assertNull(DeckbridgePairingPayload.parse(invite))
         assertEquals("100.64.0.1", StudioInvitation.parse(invite).host.address)

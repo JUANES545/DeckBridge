@@ -8,7 +8,10 @@
     <string name="studio_rejected">Action rejected</string>
     <string name="studio_unknown">Outcome unknown. Check the host before repeating.</string>
     <string name="studio_host_error">Studio request failed</string>
-    <string name="studio_tls_hint">HTTPS over LAN or Tailscale. Pair, then select an address to route controls there. This choice lasts for this session only.</string>
+    <string name="studio_tls_hint">HTTPS over LAN or Tailscale. Select a paired address to use it, even after restart. There is no automatic fallback to HTTP.</string>
+    <string name="studio_tls_date">The certificate is outside its validity period. Check the date, time and time zone on both devices.</string>
+    <string name="studio_tls_failed">Could not verify the certificate. Check the address and fingerprint.</string>
+    <string name="studio_locked">Delivery paused. Select a secure host or explicitly return to standard connections.</string>
     <string name="studio_forget">Forget</string>
     <string name="studio_legacy">Return to standard connections</string>
     <string name="studio_volume">Volume</string>

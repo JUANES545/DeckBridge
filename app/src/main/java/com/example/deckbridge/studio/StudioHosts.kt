@@ -25,8 +25,17 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 enum class Receipt { NONE, SENDING, CONFIRMED, REJECTED, UNKNOWN }
+enum class StudioRoute { LOCKED, STANDARD, SECURE }
+
+internal fun storedRoute(db: JSONObject): StudioRoute = when {
+    !db.has("selected") -> if (db.length() == 0) StudioRoute.STANDARD else StudioRoute.LOCKED
+    db.getString("selected") == "standard" -> StudioRoute.STANDARD
+    db.optJSONObject(db.getString("selected")) != null -> StudioRoute.SECURE
+    else -> StudioRoute.LOCKED
+}
 
 data class StudioConnection(
+    val route: StudioRoute = StudioRoute.LOCKED,
     val hosts: List<StudioHost> = emptyList(),
     val selected: StudioHost? = null,
     val status: StudioStatus? = null,
@@ -52,7 +61,10 @@ private class StudioVault(context: Context) {
     }
 
     fun read(): JSONObject {
-        val bytes = try { file.readFully() } catch (_: FileNotFoundException) { return JSONObject() }
+        val bytes = try { file.readFully() } catch (e: FileNotFoundException) {
+            if (file.baseFile.exists()) throw e
+            return JSONObject()
+        }
         require(bytes.size > 28)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
@@ -90,7 +102,12 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
     init {
         scope.launch {
             try {
-                lock.withLock { db = loaded.await(); publish() }
+                lock.withLock {
+                    db = loaded.await()
+                    val route = storedRoute(db)
+                    val host = if (route == StudioRoute.SECURE) db.getJSONObject(db.getString("selected")).host() else null
+                    activate(host, route)
+                }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 mutable.update { it.copy(error = "Keystore") }
@@ -101,7 +118,7 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
     private fun JSONObject.host() = StudioHost(getString("address"), getInt("port"), getString("fp"))
 
     private fun publish() {
-        val hosts = db.keys().asSequence().map { db.getJSONObject(it).host() }.toList()
+        val hosts = db.keys().asSequence().filterNot { it == "selected" }.map { db.getJSONObject(it).host() }.toList()
         val current = mutable.value.selected
         val links = current?.let { db.optJSONObject(it.fingerprint)?.optJSONObject("bindings") }
         mutable.update { it.copy(hosts = hosts, bindings = links?.keys()?.asSequence()?.associateWith { key ->
@@ -118,7 +135,7 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
     suspend fun pair(invitation: StudioInvitation) = lock.withLock {
         loaded.await()
         val host = invitation.host
-        require(!db.has(host.fingerprint) && db.length() < 16)
+        require(!db.has(host.fingerprint) && mutable.value.hosts.size < 16)
         val id = UUID.randomUUID().toString()
         val token = StudioTransport(host).pair(invitation.invite, id)
         withContext(NonCancellable) {
@@ -129,8 +146,13 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
     }
 
     suspend fun forget(host: StudioHost) = lock.withLock {
-        if (mutable.value.selected == host) select(null)
-        save(JSONObject(db.toString()).apply { remove(host.fingerprint) })
+        val active = mutable.value.selected == host
+        val next = JSONObject(db.toString()).apply {
+            remove(host.fingerprint)
+            if (active) put("selected", "locked")
+        }
+        save(next)
+        if (active) activate(null, StudioRoute.LOCKED)
     }
 
     suspend fun bind(app: String, profile: String?) = lock.withLock {
@@ -144,10 +166,20 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
         save(next)
     }
 
-    fun select(host: StudioHost?) {
+    suspend fun select(host: StudioHost?) = lock.withLock {
+        loaded.await()
+        if (host != null) require(host in mutable.value.hosts)
+        val next = JSONObject(db.toString()).put("selected", host?.fingerprint ?: "standard")
+        withContext(NonCancellable) {
+            save(next)
+            activate(host, storedRoute(next))
+        }
+    }
+
+    private fun activate(host: StudioHost?, route: StudioRoute) {
         poll?.cancel()
         session = host?.let { Session(StudioTransport(it), db.getJSONObject(it.fingerprint).getString("token")) }
-        mutable.value = StudioConnection(hosts = mutable.value.hosts, selected = host)
+        mutable.value = StudioConnection(route = route, hosts = mutable.value.hosts, selected = host)
         publish()
         refresh()
     }
@@ -179,8 +211,7 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
                     if (target !== session) return@launch
                     mutable.update { it.copy(status = null, error = when (e) {
                         is StudioHttpError -> "HTTP ${e.code}"
-                        is javax.net.ssl.SSLException -> "TLS"
-                        else -> "Studio"
+                        else -> if (e.isCertificateDateError()) "TLS_DATE" else "TLS"
                     }) }
                     if (e is StudioHttpError && e.code == 401) return@launch
                     delay(pause)

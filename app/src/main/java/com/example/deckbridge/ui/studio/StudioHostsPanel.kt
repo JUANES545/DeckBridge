@@ -88,7 +88,12 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
                 message = "$error · HTTP ${e.code}"
             } catch (e: Exception) {
                 // URI and network exceptions can include invitation or credential material.
-                message = if (e is java.io.IOException) error else context.getString(studioError(e))
+                message = when {
+                    e.isCertificateDateError() -> context.getString(R.string.studio_tls_date)
+                    e is javax.net.ssl.SSLException -> context.getString(R.string.studio_tls_failed)
+                    e is java.io.IOException -> error
+                    else -> context.getString(studioError(e))
+                }
             } finally { busy = false }
         }
     }
@@ -105,19 +110,21 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-    state.error?.let { Text("$error · $it", color = MaterialTheme.colorScheme.error) }
+    state.error?.let { Text(if (it == "TLS_DATE") stringResource(R.string.studio_tls_date) else "$error · $it",
+        color = MaterialTheme.colorScheme.error) }
+    if (state.route == StudioRoute.LOCKED) Text(stringResource(R.string.studio_locked))
     Text(stringResource(R.string.studio_tls_hint))
     state.hosts.forEach { host ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(state.selected == host, touchClick { studio.select(host) },
+            FilterChip(state.selected == host, touchClick { perform { studio.select(host) } },
                 label = { Text("${host.address}:${host.port} · ${host.fingerprint.take(8)}") })
             TextButton(onClick = touchClick { perform { studio.forget(host) } }) {
                 Text(stringResource(R.string.studio_forget))
             }
         }
     }
-    if (state.selected != null) {
-        StudioButton(R.string.studio_legacy) { studio.select(null) }
+    if (state.route != StudioRoute.STANDARD) {
+        StudioButton(R.string.studio_legacy) { perform { studio.select(null) } }
         Text(receiptLabel(state.receipt), style = MaterialTheme.typography.titleMedium)
     }
     state.status?.let { status ->

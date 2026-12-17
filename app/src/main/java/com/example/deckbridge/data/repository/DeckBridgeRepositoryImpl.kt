@@ -71,6 +71,7 @@ import com.example.deckbridge.data.deck.DeckGridIntentCodec
 import com.example.deckbridge.data.deck.DeckPackage
 import com.example.deckbridge.data.preferences.profileLibrary
 import com.example.deckbridge.studio.StudioHosts
+import com.example.deckbridge.studio.StudioRoute
 import kotlinx.coroutines.flow.collectLatest
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
@@ -184,7 +185,7 @@ class DeckBridgeRepositoryImpl(
     private val app = appContext.applicationContext
     override val studio = StudioHosts(app, externalScope)
     private val actionDispatcher: ActionDispatcher
-        get() = if (studio.connection.value.selected != null) studio else hostDeliveryRouter
+        get() = if (studio.connection.value.route == StudioRoute.STANDARD) hostDeliveryRouter else studio
     private val dashboardVisible = MutableStateFlow(false)
     private var baseDeck: DeckMultiPageSurface? = null
 
@@ -1311,6 +1312,7 @@ class DeckBridgeRepositoryImpl(
         }
         val client = clientForPlatform(plat)
         // A manual endpoint (including an unpaired localhost tunnel) takes priority over UDP.
+        if (studio.connection.value.route != StudioRoute.STANDARD) return
         if (client.host.isNotBlank()) {
             runLanHealthProbeForPlatform(plat)
             return
@@ -1896,6 +1898,7 @@ class DeckBridgeRepositoryImpl(
                         delay(step.waitMs.toLong())
                         val live = _appState.value
                         check(live.studioDeck == snapshot.studioDeck && live.deliveryPlatform == snapshot.deliveryPlatform &&
+                            live.studioConnection.route == snapshot.studioConnection.route &&
                             live.studioConnection.selected == snapshot.studioConnection.selected &&
                             studio.connection.value.selected == snapshot.studioConnection.selected &&
                             live.lanServerHost == snapshot.lanServerHost && live.lanServerPort == snapshot.lanServerPort &&
