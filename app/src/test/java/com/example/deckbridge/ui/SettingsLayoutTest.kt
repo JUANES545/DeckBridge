@@ -1,11 +1,12 @@
 package com.example.deckbridge.ui
 
-import com.example.deckbridge.ui.settings.settingsColumns
+import com.example.deckbridge.ui.settings.SettingsLayout
 import com.example.deckbridge.ui.settings.validPort
 import com.example.deckbridge.domain.model.PhysicalKeyboardConnectionState
 import com.example.deckbridge.domain.model.PhysicalKeyboardStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsLayoutTest {
@@ -20,11 +21,21 @@ class SettingsLayoutTest {
 
     @Test
     fun twoColumnsRequireSpaceForBothFormsAtTheCurrentTextScale() {
-        assertEquals(1, settingsColumns(411f, 1f))
-        assertEquals(1, settingsColumns(683f, 1f))
-        assertEquals(2, settingsColumns(684f, 1f))
-        assertEquals(2, settingsColumns(914f, 1f))
-        assertEquals(1, settingsColumns(914f, 2f))
+        assertEquals(1, SettingsLayout(411f, 1f).columns)
+        assertEquals(1, SettingsLayout(683f, 1f).columns)
+        assertEquals(2, SettingsLayout(684f, 1f).columns)
+        assertEquals(2, SettingsLayout(914f, 1f).columns)
+        assertEquals(1, SettingsLayout(914f, 2f).columns)
+        assertEquals(1, SettingsLayout(1600f, 2f).columns)
+    }
+
+    @Test
+    fun fourCollapsedRowsLeaveSpaceForAppBarAndSystemInsetsOnSamsung() {
+        val layout = SettingsLayout(914f, 1f)
+        val rows = 8 / layout.columns
+        val required = rows * layout.minHeight + (rows + 1) * layout.gap
+        assertTrue(layout.minHeight >= 48)
+        assertTrue(required <= 411 - 64 - 24 - 24)
     }
 
     @Test

@@ -270,7 +270,7 @@
     <string name="settings_title">Ajustes</string>
     <string name="settings_diagnostics">Diagnóstico y registros</string>
     <string name="settings_button_feedback">Vibración de botones</string>
-    <string name="settings_button_feedback_hint">Pulso breve al tocar. Respeta los ajustes de Android.</string>
+    <string name="settings_button_feedback_hint">Pulso breve según los ajustes de Android.</string>
     <string name="settings_expanded">Sección abierta</string>
     <string name="settings_collapsed">Sección cerrada</string>
     <string name="settings_invalid_port">Escribe un puerto de 1 a 65535.</string>

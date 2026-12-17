@@ -6,12 +6,11 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -62,8 +61,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
@@ -141,36 +143,32 @@ fun SettingsScreen(
                 .imePadding()
                 .fillMaxSize(),
         ) {
-            val columns = settingsColumns(maxWidth.value.coerceAtMost(1120f), LocalDensity.current.fontScale)
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item("pair") { AddAnotherHostSettingsCard(onClick = onOpenAddAnotherHost) }
-                item("touch") {
-                    ElevatedInfoCard {
-                        SettingsSwitch(
-                            stringResource(R.string.settings_button_feedback), state.buttonFeedback,
-                            onButtonFeedbackChanged, stringResource(R.string.settings_button_feedback_hint),
-                            previewFeedback = !state.buttonFeedback,
-                        )
-                    }
-                }
-                item("windows") {
-                    SettingsSection(stringResource(R.string.settings_section_windows_pc), slotSummary(state.windowsSlot)) {
+            val fontScale = LocalDensity.current.fontScale
+            val layout = remember(maxWidth, fontScale) { SettingsLayout(maxWidth.value, fontScale) }
+            val items = listOf(
+                settingsItem { AddAnotherHostSettingsCard(layout, onOpenAddAnotherHost) },
+                settingsItem {
+                    SettingsSwitch(
+                        stringResource(R.string.settings_button_feedback), state.buttonFeedback,
+                        onButtonFeedbackChanged, hint = stringResource(R.string.settings_button_feedback_hint),
+                        previewFeedback = !state.buttonFeedback,
+                        modifier = Modifier.heightIn(min = layout.minHeight.dp),
+                        inset = true,
+                    )
+                },
+                settingsItem {
+                    SettingsSection(layout, stringResource(R.string.settings_section_windows_pc), slotSummary(state.windowsSlot)) {
                         SlotCard(state.windowsSlot, false, onApplyWindowsEndpoint, onTestWindowsHealth, onForgetWindowsLink, {})
                     }
-                }
-                item("mac") {
-                    SettingsSection(stringResource(R.string.settings_section_mac), slotSummary(state.macSlot)) {
+                },
+                settingsItem {
+                    SettingsSection(layout, stringResource(R.string.settings_section_mac), slotSummary(state.macSlot)) {
                         SlotCard(state.macSlot, true, onApplyMacEndpoint, onTestMacHealth, onForgetMacLink, onSetMacSlotChannel)
                     }
-                }
-                item("keyboard") {
+                },
+                settingsItem {
                     SettingsSection(
+                        layout,
                         stringResource(R.string.settings_section_keyboard_host),
                         keyboardStatusLabel(state.physicalKeyboard.state),
                     ) {
@@ -181,8 +179,8 @@ fun SettingsScreen(
                         KeepKeyboardAwakeCard(state.keepKeyboardAwake, onKeepKeyboardAwakeChanged)
                         HostAutoDetectCard(state, onHostAutoDetectChanged)
                     }
-                }
-                item("accessibility") {
+                },
+                settingsItem {
                     val context = LocalContext.current
                     var active by remember { mutableStateOf(false) }
                     LifecycleResumeEffect(context) {
@@ -190,27 +188,45 @@ fun SettingsScreen(
                         onPauseOrDispose { }
                     }
                     SettingsSection(
+                        layout,
                         stringResource(R.string.settings_accessibility_title),
                         stringResource(if (active) R.string.settings_accessibility_status_on else R.string.settings_accessibility_status_off),
                     ) {
                         AccessibilityServiceCard(onOpenAccessibilitySettings)
                     }
-                }
-                item("background") {
-                    SettingsSection(stringResource(R.string.settings_section_animated_background), backgroundLabel(state.animatedBackgroundMode)) {
+                },
+                settingsItem {
+                    SettingsSection(layout, stringResource(R.string.settings_section_animated_background), backgroundLabel(state.animatedBackgroundMode)) {
                         AnimatedBackgroundPreferenceCard(
                             state.animatedBackgroundMode, state.animatedBackgroundTheme,
                             onAnimatedBackgroundModeChanged, onAnimatedBackgroundThemeChanged,
                         )
                     }
-                }
-                item("diagnostics") {
-                    SettingsSection(stringResource(R.string.settings_diagnostics)) {
+                },
+                settingsItem {
+                    SettingsSection(layout, stringResource(R.string.settings_diagnostics)) {
                         SectionLabel(stringResource(R.string.settings_calibration_map))
                         CalibrationMapCard(state.hardwareCalibration)
                         SectionLabel(stringResource(R.string.settings_activations_recent))
                         DeckActivationsCompactCard(state.recentDeckActivations.take(SETTINGS_ACTIVATIONS_VISIBLE))
                         RawTailCard(state.rawInputDiagnostics)
+                    }
+                },
+            )
+            Row(
+                modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter)
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                repeat(layout.columns) { column ->
+                    key(layout.columns, column) {
+                        Column(
+                            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                                .padding(vertical = layout.gap.dp),
+                            verticalArrangement = Arrangement.spacedBy(layout.gap.dp),
+                        ) {
+                            for (index in column until items.size step layout.columns) items[index]()
+                        }
                     }
                 }
             }
@@ -218,20 +234,30 @@ fun SettingsScreen(
     }
 }
 
-internal fun settingsColumns(widthDp: Float, fontScale: Float): Int =
-    if (widthDp >= 44f + 2 * 320f * fontScale.coerceAtLeast(1f)) 2 else 1
+internal class SettingsLayout(widthDp: Float, fontScale: Float) {
+    val columns = if (widthDp.coerceAtMost(1120f) >= 44f + 2 * 320f * fontScale.coerceAtLeast(1f)) 2 else 1
+    val minHeight = if (columns == 2) 64 else 72
+    val gap = if (columns == 2) 6 else 12
+}
+
+// Move the actual section between columns so rotation retains expansion, focus and unsaved fields.
+@Composable
+private fun settingsItem(content: @Composable () -> Unit): @Composable () -> Unit {
+    val current by rememberUpdatedState(content)
+    return remember { movableContentOf { current() } }
+}
 
 @Composable
-private fun SettingsSection(title: String, summary: String? = null, content: @Composable () -> Unit) {
+private fun SettingsSection(layout: SettingsLayout, title: String, summary: String? = null, content: @Composable () -> Unit) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val holder = rememberSaveableStateHolder()
     val description = stringResource(if (expanded) R.string.settings_expanded else R.string.settings_collapsed)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp)
+            modifier = Modifier.fillMaxWidth().heightIn(min = layout.minHeight.dp)
                 .semantics { heading(); stateDescription = description }
                 .clickable(role = Role.Button, onClick = touchClick { expanded = !expanded })
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = layout.gap.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -250,17 +276,17 @@ private fun SettingsSection(title: String, summary: String? = null, content: @Co
 }
 
 @Composable
-private fun AddAnotherHostSettingsCard(onClick: () -> Unit) {
+private fun AddAnotherHostSettingsCard(layout: SettingsLayout, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp)
             .clickable(role = Role.Button, onClick = touchClick(onClick)),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
         shape = RoundedCornerShape(16.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = layout.minHeight.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -598,13 +624,16 @@ private fun SettingsSwitch(
     title: String,
     checked: Boolean,
     onChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
     hint: String? = null,
     previewFeedback: Boolean? = null,
+    inset: Boolean = false,
 ) {
     val toggle = touchClick(previewFeedback) { onChanged(!checked) }
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = { toggle() }),
+        modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = { toggle() })
+            .padding(horizontal = if (inset) 16.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -626,7 +655,7 @@ private fun HostAutoDetectCard(
             stringResource(R.string.settings_host_auto_detect),
             state.hostPlatformSource == HostPlatformSource.AUTOMATIC,
             onHostAutoDetectChanged,
-            stringResource(R.string.settings_host_auto_detect_hint),
+            hint = stringResource(R.string.settings_host_auto_detect_hint),
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -676,7 +705,7 @@ private fun KeepKeyboardAwakeCard(
     ElevatedInfoCard {
         SettingsSwitch(
             stringResource(R.string.settings_keep_keyboard_awake_title), keepAwake, onChanged,
-            stringResource(R.string.settings_keep_keyboard_awake_desc),
+            hint = stringResource(R.string.settings_keep_keyboard_awake_desc),
         )
         Spacer(Modifier.height(8.dp))
         Text(

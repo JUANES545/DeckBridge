@@ -280,7 +280,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_diagnostics">Diagnostics &amp; logs</string>
     <string name="settings_button_feedback">Button vibration</string>
-    <string name="settings_button_feedback_hint">Short pulse on tap. Uses Android touch feedback.</string>
+    <string name="settings_button_feedback_hint">Short pulse using Android touch feedback.</string>
     <string name="settings_expanded">Expanded</string>
     <string name="settings_collapsed">Collapsed</string>
     <string name="settings_invalid_port">Enter a port from 1 to 65535.</string>
