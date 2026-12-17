@@ -1,12 +1,12 @@
 # Android development
 
-Use JDK 17, Android SDK Platform 36.1 and the checked-in Gradle wrapper. The `:app` module targets Android 7.0 (API 24) and later.
+Use JDK 17, Android SDK Platform 36.1 and the checked-in Gradle wrapper. The `:app` module requires Android 7.0 (API 24) or later and targets API 36.
 
 ```sh
 ./gradlew :app:test :app:lintDebug :app:assembleDebug
 ```
 
-On Windows, use `.\gradlew.bat` instead of `./gradlew`. The debug APK is in `app/build/outputs/apk/debug/`. [Android CI](../.github/workflows/android.yml) runs the JVM tests for both build types, debug lint and the debug build. Hardware calibration, camera pairing and desktop actions require physical devices.
+On Windows, use `.\gradlew.bat` instead of `./gradlew`. The debug APK is in `app/build/outputs/apk/debug/`. [Android CI](../.github/workflows/android.yml) runs the JVM suite (`testDebugUnitTest`), debug lint and the debug build. Hardware calibration, camera pairing and desktop actions require physical devices.
 
 For release signing, follow [`keystore.properties.example`](../keystore.properties.example). Keep `keystore.properties` and `keystore/` out of Git. Debug builds do not need release credentials.
 
