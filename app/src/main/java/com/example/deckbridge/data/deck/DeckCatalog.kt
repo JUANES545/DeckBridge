@@ -47,7 +47,6 @@ object DeckCatalog {
      * F1–F9 → grid cells in **visual order** (sort index 0 = top-left).
      */
     fun physicalBindingsForFKeys(platform: HostPlatform, macroButtonIdsInGridOrder: List<String>): List<PhysicalKeyBinding> {
-        require(macroButtonIdsInGridOrder.size == DeckGridLayoutPersisted.GRID_SLOT_COUNT)
         val pid = profileIdFor(platform)
         val keyCodes = intArrayOf(
             KeyEvent.KEYCODE_F1,
@@ -60,7 +59,7 @@ object DeckCatalog {
             KeyEvent.KEYCODE_F8,
             KeyEvent.KEYCODE_F9,
         )
-        return macroButtonIdsInGridOrder.mapIndexed { i, macroId ->
+        return macroButtonIdsInGridOrder.take(keyCodes.size).mapIndexed { i, macroId ->
             PhysicalKeyBinding(
                 id = "bind_f${i + 1}",
                 keyCode = keyCodes[i],

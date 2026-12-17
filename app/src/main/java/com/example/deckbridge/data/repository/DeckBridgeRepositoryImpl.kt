@@ -67,6 +67,8 @@ import com.example.deckbridge.data.preferences.writeOnboardingCompleted
 import com.example.deckbridge.data.preferences.writeSkipInitialPcConnect
 import com.example.deckbridge.data.preferences.writePersistedHostPlatform
 import com.example.deckbridge.domain.PlatformActionResolver
+import com.example.deckbridge.data.deck.DeckGridIntentCodec
+import com.example.deckbridge.data.deck.DeckPackage
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
@@ -1785,7 +1787,7 @@ class DeckBridgeRepositoryImpl(
             app.getString(R.string.host_detect_usb_unknown_os)
     }
 
-    override fun triggerDeckButton(buttonId: String, source: ButtonTriggerSource) {
+    override fun triggerDeckButton(buttonId: String, source: ButtonTriggerSource, gesture: String) {
         val snapshot = _appState.value
         // Search in the currently displayed page first; if not found (activeDeckPageIndex may lag
         // the swipe gesture by one frame), fall back to all pages so audio page buttons are always
@@ -1795,17 +1797,20 @@ class DeckBridgeRepositoryImpl(
         val button = activePageButtons.find { it.id == buttonId }
             ?: snapshot.deckPages.asSequence().flatten().find { it.id == buttonId }
             ?: return
-        if (!button.enabled) {
+        if (!button.enabled || !button.visible) {
             DeckBridgeLog.ui("deckTile id=$buttonId disabled — ignored")
             return
         }
         val physicalKeyLabel =
             snapshot.physicalBindingsPreview.firstOrNull { it.macroButtonId == buttonId }?.keyLabel
 
+        val steps = if (source == ButtonTriggerSource.TOUCH) snapshot.studioDeck?.pages?.pages
+            ?.getOrNull(snapshot.activeDeckPageIndex)?.buttons?.find { it.id == buttonId }?.gestures?.get(gesture) else null
+        if (steps == null && gesture != "tap") return
         val resolved = PlatformActionResolver.resolve(button.intent, snapshot.hostPlatform)
 
         DeckBridgeLog.ui(
-            "deckTile id=$buttonId label=\"${button.label}\" source=$source shortcut=${resolved.shortcutDisplay}",
+            "deckTile id=$buttonId source=$source gesture=$gesture",
         )
 
         val entry = DeckActivationLogEntry(
@@ -1840,15 +1845,29 @@ class DeckBridgeRepositoryImpl(
         }
 
         // Page navigation is local — never sent to the host.
-        if (button.intent is DeckButtonIntent.PageNav) {
+        if (steps == null && button.intent is DeckButtonIntent.PageNav) {
             advancePage(if (button.intent is DeckButtonIntent.PageNav.Next) 1 else -1)
             return
         }
 
         externalScope.launch {
-            val result = runCatching { actionDispatcher.dispatch(resolved) }
-            val failed = result.getOrNull()?.isFailure == true || result.isFailure
-            if (failed) {
+            val result = runCatching {
+                if (steps == null) {
+                    actionDispatcher.dispatch(resolved).getOrThrow()
+                } else {
+                    DeckPackage.validateSteps(steps)
+                    for (step in steps) {
+                        delay(step.waitMs.toLong())
+                        val live = _appState.value
+                        check(live.studioDeck == snapshot.studioDeck && live.hostPlatform == snapshot.hostPlatform &&
+                            live.lanServerHost == snapshot.lanServerHost && live.lanServerPort == snapshot.lanServerPort &&
+                            live.hostDeliveryChannel == snapshot.hostDeliveryChannel)
+                        val intent = requireNotNull(DeckGridIntentCodec.intentFromId(step.intentId, emptyMap()))
+                        actionDispatcher.dispatch(PlatformActionResolver.resolve(intent, snapshot.hostPlatform)).getOrThrow()
+                    }
+                }
+            }
+            if (result.isFailure) {
                 _appState.update { it.copy(lastActionFailed = true) }
                 actionFailedClearJob?.cancel()
                 actionFailedClearJob = launch {
@@ -2029,15 +2048,15 @@ class DeckBridgeRepositoryImpl(
                 subtitle = cell.subtitle.trim(),
                 iconToken = normalizedIcon,
             )
-            val updatedGrid = DeckGridLayoutPersisted(
-                surface.pages.activePage.buttons.map { if (it.id == toWrite.id) toWrite else it }
+            val updatedGrid = surface.pages.activePage.copy(
+                buttons = surface.pages.activePage.buttons.map { if (it.id == toWrite.id) toWrite else it }
             )
             val updatedPages = surface.pages.pages.toMutableList()
                 .also { it[surface.pages.activePageIndex] = updatedGrid }
             val next = surface.copy(
                 pages = surface.pages.copy(pages = updatedPages)
             )
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck grid: updated cell id=${cell.id} kind=${cell.kind} page=${surface.pages.activePageIndex}")
         }
@@ -2045,22 +2064,22 @@ class DeckBridgeRepositoryImpl(
 
     override suspend fun resetDeckGridButtonToDefault(buttonId: String): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val presetCell = DeckGridPreset.defaultLayoutFromResources(res).buttons.find { it.id == buttonId }
-                ?: throw IllegalArgumentException(app.getString(R.string.grid_edit_err_unknown_button))
             val raw = dataStore.readDeckPagesLayoutJson()
                 ?: throw IllegalStateException(app.getString(R.string.grid_edit_err_no_persisted_grid))
             val surface = DeckGridLayoutJson.decodeMultiPage(raw, res)
                 ?: throw IllegalStateException(app.getString(R.string.grid_edit_err_corrupt_grid))
             val current = surface.pages.activePage.buttons.find { it.id == buttonId }
                 ?: throw IllegalArgumentException(app.getString(R.string.grid_edit_err_unknown_button))
+            val presetCell = DeckGridPreset.defaultLayoutFromResources(res).buttons.find { it.id == buttonId }
+                ?: DeckGridButtonPersisted(buttonId, current.sortIndex, "", "", DeckGridActionKind.NOOP, "deck.intent.noop")
             val merged = presetCell.copy(sortIndex = current.sortIndex)
-            val updatedGrid = DeckGridLayoutPersisted(
-                surface.pages.activePage.buttons.map { if (it.id == buttonId) merged else it }
+            val updatedGrid = surface.pages.activePage.copy(
+                buttons = surface.pages.activePage.buttons.map { if (it.id == buttonId) merged else it }
             )
             val updatedPages = surface.pages.pages.toMutableList()
                 .also { it[surface.pages.activePageIndex] = updatedGrid }
             val next = surface.copy(pages = surface.pages.copy(pages = updatedPages))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck grid: reset cell id=$buttonId to factory preset page=${surface.pages.activePageIndex}")
         }
@@ -2086,7 +2105,7 @@ class DeckBridgeRepositoryImpl(
             val toWrite = normalizeKnobForPersist(knob)
             val replaced = surface.knobs.knobs.map { if (it.id == toWrite.id) toWrite else it }
             val next = surface.copy(knobs = DeckKnobsLayoutPersisted(replaced))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck knob: updated id=${knob.id}")
         }
@@ -2108,9 +2127,19 @@ class DeckBridgeRepositoryImpl(
             )
             val replaced = surface.knobs.knobs.map { if (it.id == knobId) merged else it }
             val next = surface.copy(knobs = DeckKnobsLayoutPersisted(replaced))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck knob: reset id=$knobId to factory preset")
+        }
+    }
+
+    override suspend fun saveStudioDeck(original: DeckMultiPageSurface, edited: DeckMultiPageSurface, restore: Boolean) {
+        withContext(Dispatchers.IO) {
+            val raw = requireNotNull(dataStore.readDeckPagesLayoutJson())
+            check(DeckGridLayoutJson.decodeMultiPage(raw, res) == original) { "Deck changed" }
+            val validated = com.example.deckbridge.data.deck.DeckPackage.run { decode(encode(edited)) }
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(validated), raw, restore)
+            applyMultiPageSurfaceToAppState(validated)
         }
     }
 
@@ -2120,11 +2149,6 @@ class DeckBridgeRepositoryImpl(
         val host = prev.hostPlatform
         val audioPageEnabled = prev.audioPageEnabled
         val activeGrid = surface.pages.activePage
-        val macros = DeckGridDisplay.applyResolvedShortcuts(
-            DeckGridMacroMapper.toMacroButtons(activeGrid),
-            host,
-            res,
-        )
         val userPages = surface.pages.pages.map { grid ->
             DeckGridDisplay.applyResolvedShortcuts(DeckGridMacroMapper.toMacroButtons(grid), host, res)
         }
@@ -2138,7 +2162,8 @@ class DeckBridgeRepositoryImpl(
         val bindings = DeckCatalog.physicalBindingsForFKeys(host, activeGrid.sortedButtons().map { it.id })
         _appState.update { s ->
             s.copy(
-                macroButtons = macros,
+                studioDeck = surface,
+                macroButtons = userPages[surface.pages.activePageIndex],
                 physicalBindingsPreview = bindings,
                 deckKnobs = surface.knobs,
                 activeDeckPageIndex = surface.pages.activePageIndex,
@@ -2229,7 +2254,7 @@ class DeckBridgeRepositoryImpl(
             val next = surface.copy(
                 pages = DeckPagesPersisted(pages = newPages, activePageIndex = newActiveIndex)
             )
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: added page (total=${next.pages.pages.size})")
         }
@@ -2247,12 +2272,12 @@ class DeckBridgeRepositoryImpl(
             val clonedButtons = sourcePage.sortedButtons().mapIndexed { i, btn ->
                 btn.copy(id = "btn_${prefix}_$i")
             }
-            val clonedPage = DeckGridLayoutPersisted(clonedButtons)
+            val clonedPage = sourcePage.copy(buttons = clonedButtons)
             val newPages = surface.pages.pages.toMutableList().also { it.add(index + 1, clonedPage) }
             val next = surface.copy(
                 pages = DeckPagesPersisted(pages = newPages, activePageIndex = index + 1)
             )
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: duplicated page $index → ${index + 1} (total=${next.pages.pages.size})")
         }
@@ -2272,7 +2297,7 @@ class DeckBridgeRepositoryImpl(
             val next = surface.copy(
                 pages = DeckPagesPersisted(pages = reordered, activePageIndex = newActive)
             )
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: reordered $newOrder (active $oldActive → $newActive)")
         }
@@ -2291,7 +2316,7 @@ class DeckBridgeRepositoryImpl(
                 if (i == index) grid.copy(name = cleanName) else grid
             }
             val next = surface.copy(pages = surface.pages.copy(pages = updatedPages))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: renamed page $index → '${cleanName ?: "<unnamed>"}'")
         }
@@ -2310,7 +2335,7 @@ class DeckBridgeRepositoryImpl(
             val next = surface.copy(
                 pages = DeckPagesPersisted(pages = newPages, activePageIndex = newActiveIndex)
             )
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: deleted page $index (total=${next.pages.pages.size})")
         }
@@ -2346,7 +2371,7 @@ class DeckBridgeRepositoryImpl(
             }
             if (index !in surface.pages.pages.indices) return@withContext
             val next = surface.copy(pages = surface.pages.copy(activePageIndex = index))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next))
+            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
             applyMultiPageSurfaceToAppState(next)
             DeckBridgeLog.state("deck pages: switched to page $index")
         }

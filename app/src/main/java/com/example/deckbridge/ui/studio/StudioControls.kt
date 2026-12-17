@@ -1,0 +1,176 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.example.deckbridge.ui.studio
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.deckbridge.R
+import com.example.deckbridge.data.deck.*
+import com.example.deckbridge.domain.deck.*
+import com.example.deckbridge.ui.deck.deckGridSlotGlyph
+import com.example.deckbridge.ui.touchClick
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal val studioActions = DeckGridEditorCatalog.run { mediaOptions + comboOptions + keyOptions }
+
+internal fun studioBase(theme: DeckTheme): Color = when (theme) {
+    DeckTheme.OBSIDIAN -> Color(0xFF080A0F)
+    DeckTheme.TITANIUM -> Color(0xFF242C32)
+    DeckTheme.MIDNIGHT -> Color(0xFF080D28)
+}
+
+internal fun studioTile(theme: DeckTheme, color: String?) = when {
+    color != null -> Color(android.graphics.Color.parseColor(color))
+    theme == DeckTheme.TITANIUM -> Color(0xFF475460)
+    theme == DeckTheme.MIDNIGHT -> Color(0xFF273570)
+    else -> Color(0xFF222632)
+}
+
+@Composable
+internal fun StudioIcon(token: String?, modifier: Modifier, crop: Boolean = false) {
+    if (token == null || !token.startsWith(StudioImage.PREFIX)) {
+        Text(deckGridSlotGlyph(token), fontSize = 20.sp, color = Color.White)
+        return
+    }
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, token) {
+        value = withContext(Dispatchers.Default) { StudioImage.bitmap(token).asImageBitmap() }
+    }
+    image?.let { Image(it, null, modifier, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit) }
+}
+
+@Composable
+internal fun StudioBackdrop(style: DeckStyle, modifier: Modifier) {
+    when (style.backdrop) {
+        DeckBackdrop.IMAGE -> style.image?.let { StudioIcon(it, modifier, true) }
+        DeckBackdrop.GRADIENT, DeckBackdrop.ANIMATED -> Box(modifier.background(
+            Brush.linearGradient(listOf(studioTile(style.theme, null), studioBase(style.theme))),
+        ))
+        DeckBackdrop.GRID -> Unit
+    }
+}
+
+@Composable
+internal fun StudioStyleControls(editor: StudioEditor, deck: DeckMultiPageSurface, index: Int, image: () -> Unit) {
+    val grid = deck.pages.activePage
+    val style = deck.style
+    fun apply(next: DeckStyle) = editor.edit(deck.copy(style = next))
+    Text(stringResource(R.string.studio_size, grid.columns, grid.rows))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for ((w, h) in listOf(3 to 3, 4 to 3, 4 to 4)) {
+            OutlinedButton(onClick = touchClick { editor.grid { it.resizeGrid(w, h) } }) { Text("$w × $h") }
+        }
+        for ((delta, label) in listOf(-1 to "−", 1 to "+")) {
+            val w = grid.columns + delta
+            val h = grid.rows + delta
+            OutlinedButton(enabled = w in 1..6, onClick = touchClick { editor.grid { it.resizeGrid(w, grid.rows) } }) {
+                Text("$label ${stringResource(R.string.studio_column)}")
+            }
+            OutlinedButton(enabled = h in 1..6, onClick = touchClick { editor.grid { it.resizeGrid(grid.columns, h) } }) {
+                Text("$label ${stringResource(R.string.studio_row)}")
+            }
+        }
+    }
+    Text(stringResource(R.string.studio_crop), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        DeckTheme.entries.forEach { theme ->
+            FilterChip(style.theme == theme, touchClick { apply(style.copy(theme = theme)) },
+                label = { Text(theme.name.lowercase().replaceFirstChar { it.uppercase() }) })
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val options = listOf(R.string.studio_grid, R.string.studio_gradient, R.string.studio_image, R.string.settings_section_animated_background)
+        DeckBackdrop.entries.forEachIndexed { i, background ->
+            FilterChip(style.backdrop == background, touchClick {
+                if (background == DeckBackdrop.IMAGE) image() else apply(style.copy(backdrop = background, image = null))
+            }, label = { Text(stringResource(options[i])) })
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(style.immersive, touchClick { apply(style.copy(immersive = !style.immersive)) },
+            label = { Text(stringResource(R.string.studio_immersive)) })
+        OutlinedButton(enabled = style.textSize > 10, onClick = touchClick { apply(style.copy(textSize = style.textSize - 1)) }) { Text("A−") }
+        OutlinedButton(enabled = style.textSize < 24, onClick = touchClick { apply(style.copy(textSize = style.textSize + 1)) }) { Text("A+  ${style.textSize} sp") }
+    }
+    Text(stringResource(R.string.studio_color, index + 1))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(null, "#164E63", "#065F46", "#713F12", "#881337", "#4C1D95").forEach { color ->
+            FilterChip(grid.buttons[index].color == color, touchClick { editor.button(index) { it.copy(color = color) } },
+                label = { Text(color ?: "Auto") }, leadingIcon = {
+                    Box(Modifier.size(18.dp).background(studioTile(style.theme, color)))
+                })
+        }
+    }
+}
+
+@Composable
+internal fun StudioBindings(cell: DeckGridButtonPersisted, update: (DeckGridButtonPersisted) -> Unit) {
+    var gesture by remember(cell.id) { mutableStateOf("tap") }
+    var waiting by remember(cell.id) { mutableIntStateOf(0) }
+    var sequence by remember(cell.id) { mutableStateOf("tap" in cell.gestures) }
+    val steps = cell.gestures[gesture].orEmpty()
+    fun replace(list: List<DeckStep>) {
+        val gestures = if (list.isEmpty()) cell.gestures - gesture else cell.gestures + (gesture to list)
+        update(cell.copy(gestures = gestures))
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf("tap" to R.string.studio_tap, "double" to R.string.studio_double, "long" to R.string.studio_long).forEach { (key, label) ->
+            FilterChip(key == gesture, touchClick { gesture = key; sequence = key != "tap" || key in cell.gestures },
+                label = { Text(stringResource(label)) })
+        }
+        if (gesture == "tap") {
+            FilterChip(sequence, touchClick { sequence = !sequence; if (!sequence) replace(emptyList()) },
+                label = { Text(stringResource(R.string.studio_sequence)) })
+        }
+    }
+    if (sequence) {
+        Text(stringResource(R.string.studio_sequence_hint))
+        steps.forEachIndexed { i, step ->
+            val title = studioActions.first { it.intentId == step.intentId }
+            Text("${i + 1}. ${step.waitMs} ms → ${stringResource(title.labelRes)}")
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 250, 500, 1000, 2000, 5000).forEach { ms ->
+                FilterChip(waiting == ms, touchClick { waiting = ms }, label = { Text("$ms ms") })
+            }
+            if (steps.isNotEmpty()) StudioButton(R.string.studio_remove_step) { replace(steps.dropLast(1)) }
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        studioActions.forEach { opt ->
+            FilterChip(
+                selected = !sequence && cell.intentId == opt.intentId,
+                enabled = !sequence || (steps.size < 8 && steps.sumOf { it.waitMs } + waiting <= 15000),
+                onClick = touchClick {
+                    if (sequence) replace(steps + DeckStep(opt.intentId, waiting)) else {
+                        val kind = when (opt) {
+                            in DeckGridEditorCatalog.mediaOptions -> DeckGridActionKind.MEDIA
+                            in DeckGridEditorCatalog.keyOptions -> DeckGridActionKind.KEY
+                            else -> DeckGridActionKind.COMBO
+                        }
+                        update(cell.copy(kind = kind, intentId = opt.intentId, payload = emptyMap(), subtitle = ""))
+                    }
+                },
+                label = { Text(stringResource(opt.labelRes)) },
+            )
+        }
+    }
+    Text(stringResource(R.string.studio_library))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        DeckGridEditorCatalog.suggestedIconTokens.forEach { option ->
+            FilterChip(cell.iconToken == option.token, touchClick { update(cell.copy(iconToken = option.token)) },
+                label = { Text("${deckGridSlotGlyph(option.token)} ${stringResource(option.labelRes)}") })
+        }
+    }
+}

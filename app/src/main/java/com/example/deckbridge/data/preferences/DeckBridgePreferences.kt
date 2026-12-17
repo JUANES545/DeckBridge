@@ -282,9 +282,39 @@ suspend fun DataStore<Preferences>.readDeckPagesLayoutJson(): String? {
     return data.map { it[KEY_DECK_PAGES_LAYOUT_JSON] }.first()
 }
 
-suspend fun DataStore<Preferences>.writeDeckPagesLayoutJson(json: String) {
+private val previousDeck = stringPreferencesKey("deck_before_restore")
+private val profiles = stringPreferencesKey("studio_profiles")
+
+suspend fun DataStore<Preferences>.writeDeckPagesLayoutJson(
+    json: String,
+    expected: String? = null,
+    restore: Boolean = false,
+) {
     edit { prefs ->
+        if (expected != null) check(prefs[KEY_DECK_PAGES_LAYOUT_JSON] == expected) { "Deck changed" }
+        if (restore) prefs[previousDeck] = requireNotNull(prefs[KEY_DECK_PAGES_LAYOUT_JSON])
         prefs[KEY_DECK_PAGES_LAYOUT_JSON] = json
+    }
+}
+
+suspend fun DataStore<Preferences>.readPreviousDeck(): String? = data.first()[previousDeck]
+
+suspend fun DataStore<Preferences>.profileLibrary(): Map<String, String> {
+    val library = org.json.JSONObject(data.first()[profiles] ?: "{}")
+    return library.keys().asSequence().associateWith { library.getString(it) }
+}
+
+suspend fun DataStore<Preferences>.saveProfile(name: String, json: String?) {
+    require(name.isNotBlank() && name.length <= 64)
+    edit {
+        val library = org.json.JSONObject(it[profiles] ?: "{}")
+        if (json == null) library.remove(name) else {
+            require(!library.has(name)) { "Profile already exists" }
+            library.put(name, json)
+        }
+        val encoded = library.toString()
+        require(library.length() <= 24 && encoded.toByteArray().size <= 6 * 1024 * 1024)
+        it[profiles] = encoded
     }
 }
 

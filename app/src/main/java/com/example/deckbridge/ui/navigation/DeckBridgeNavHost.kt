@@ -34,12 +34,14 @@ import com.example.deckbridge.ui.home.MainViewModel
 import com.example.deckbridge.logging.DeckBridgeLog
 import com.example.deckbridge.ui.settings.SettingsScreen
 import com.example.deckbridge.ui.theme.SettingsTheme
+import com.example.deckbridge.ui.studio.StudioScreen
 import kotlinx.coroutines.flow.collect
 
 object DeckBridgeDestinations {
     const val HOME = "home"
     const val CALIBRATION = "calibration"
     const val SETTINGS = "settings"
+    const val STUDIO = "studio"
     const val GRID_EDIT = "grid_edit/{buttonId}"
     const val KNOB_EDIT = "knob_edit/{knobId}"
     /** Nested graph: `0` = first-run / gate flow, `1` = “add another computer” from Settings. */
@@ -102,6 +104,7 @@ fun DeckBridgeNavHost(
                 onInstallTapped = { uri -> viewModel.onInstallTapped(context, uri) },
                 onUpdateDismissed = viewModel::onUpdateDismissed,
                 onDeckButtonTapped = viewModel::onDeckButtonTapped,
+                onGesture = { id, gesture -> repository.triggerDeckButton(id, com.example.deckbridge.domain.model.ButtonTriggerSource.TOUCH, gesture) },
                 onDeckButtonLongPress = { buttonId ->
                     navController.navigate(DeckBridgeDestinations.gridEditRoute(buttonId))
                 },
@@ -163,7 +166,13 @@ fun DeckBridgeNavHost(
                     },
                     onKeepKeyboardAwakeChanged = viewModel::setKeepKeyboardAwake,
                     onButtonFeedbackChanged = repository::setButtonFeedback,
+                    onStudio = { navController.navigate(DeckBridgeDestinations.STUDIO) },
                 )
+            }
+        }
+        composable(DeckBridgeDestinations.STUDIO) {
+            SettingsTheme {
+                StudioScreen(repository, onBack = { navController.popBackStack() })
             }
         }
         composable(DeckBridgeDestinations.CALIBRATION) {

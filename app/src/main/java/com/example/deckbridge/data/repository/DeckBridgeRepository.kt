@@ -76,7 +76,7 @@ interface DeckBridgeRepository {
      * Single activation path for deck tiles (hardware binding, touch, or simulated).
      * Updates highlight, activation log, and dispatches [com.example.deckbridge.actions.ActionDispatcher].
      */
-    fun triggerDeckButton(buttonId: String, source: ButtonTriggerSource)
+    fun triggerDeckButton(buttonId: String, source: ButtonTriggerSource, gesture: String = "tap")
 
     /** Persists and reapplies deck layout for the selected host OS (Windows / macOS). */
     fun setHostPlatform(platform: HostPlatform)
@@ -242,6 +242,12 @@ interface DeckBridgeRepository {
     fun setKeepKeyboardAwake(enabled: Boolean)
 
     fun setButtonFeedback(enabled: Boolean)
+
+    suspend fun saveStudioDeck(
+        original: com.example.deckbridge.domain.deck.DeckMultiPageSurface,
+        edited: com.example.deckbridge.domain.deck.DeckMultiPageSurface,
+        restore: Boolean,
+    )
 
     fun cleanup()
 }

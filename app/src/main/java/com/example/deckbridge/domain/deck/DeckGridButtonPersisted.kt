@@ -17,4 +17,8 @@ data class DeckGridButtonPersisted(
     val iconToken: String? = null,
     val enabled: Boolean = true,
     val visible: Boolean = true,
+    val color: String? = null,
+    val gestures: Map<String, List<DeckStep>> = emptyMap(),
 )
+
+data class DeckStep(val intentId: String, val waitMs: Int = 0)

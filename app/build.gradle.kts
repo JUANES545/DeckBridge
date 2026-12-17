@@ -67,6 +67,7 @@ android {
 }
 
 dependencies {
+    implementation("com.fasterxml.jackson.core:jackson-core:2.18.6")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("sh.calvin.reorderable:reorderable:2.4.0")
     implementation(libs.androidx.datastore.preferences)

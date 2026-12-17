@@ -1,15 +1,15 @@
 package com.example.deckbridge.domain.deck
 
-/** Persisted 3×3 macro grid. */
+/** Touch grid. The physical deck addresses the first nine slots in reading order. */
 data class DeckGridLayoutPersisted(
     val buttons: List<DeckGridButtonPersisted>,
     /** Optional user-defined label for this page (e.g. "Gaming", "Editing"). Null = unnamed. */
     val name: String? = null,
+    val columns: Int = 3,
+    val rows: Int = 3,
 ) {
     init {
-        require(buttons.size == GRID_SLOT_COUNT) {
-            "deck grid requires $GRID_SLOT_COUNT buttons, got ${buttons.size}"
-        }
+        require(columns in 1..6 && rows in 1..6 && buttons.size == columns * rows)
     }
 
     fun sortedButtons(): List<DeckGridButtonPersisted> = buttons.sortedBy { it.sortIndex }

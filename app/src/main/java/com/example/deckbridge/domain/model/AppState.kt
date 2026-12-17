@@ -69,6 +69,7 @@ data class AppState(
     /** When true the repository maintains a GATT keep-alive ping to prevent the BT keyboard from sleeping. */
     val keepKeyboardAwake: Boolean = false,
     val buttonFeedback: Boolean = false,
+    val studioDeck: com.example.deckbridge.domain.deck.DeckMultiPageSurface? = null,
     /**
      * When true a synthetic "Audio Outputs" page is appended as the last entry in [deckPages].
      * Set to false permanently when the user removes it via the page manager.

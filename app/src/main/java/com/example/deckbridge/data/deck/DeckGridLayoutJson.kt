@@ -10,6 +10,10 @@ import com.example.deckbridge.domain.deck.DeckKnobsLayoutPersisted
 import com.example.deckbridge.domain.deck.DeckMultiPageSurface
 import com.example.deckbridge.domain.deck.DeckPagesPersisted
 import com.example.deckbridge.domain.deck.DeckPersistedSurface
+import com.example.deckbridge.domain.deck.DeckStyle
+import com.example.deckbridge.domain.deck.DeckStep
+import com.example.deckbridge.domain.deck.DeckTheme
+import com.example.deckbridge.domain.deck.DeckBackdrop
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -68,7 +72,7 @@ object DeckGridLayoutJson {
         grid.sortedButtons().forEach { b ->
             arr.put(buttonToJson(b))
         }
-        val obj = JSONObject().put(KEY_BUTTONS, arr)
+        val obj = JSONObject().put(KEY_BUTTONS, arr).put("columns", grid.columns).put("rows", grid.rows)
         if (!grid.name.isNullOrBlank()) obj.put(KEY_PAGE_NAME, grid.name)
         return obj
     }
@@ -171,11 +175,21 @@ object DeckGridLayoutJson {
             put(KEY_ICON, b.iconToken)
             put(KEY_ENABLED, b.enabled)
             put(KEY_VISIBLE, b.visible)
+            put("color", b.color)
+            if (b.gestures.isNotEmpty()) put("gestures", JSONObject().apply {
+                b.gestures.forEach { (gesture, steps) ->
+                    put(gesture, JSONArray().apply {
+                        steps.forEach { put(JSONObject().put(KEY_INTENT_ID, it.intentId).put("waitMs", it.waitMs)) }
+                    })
+                }
+            })
         }
 
     private fun gridFromJson(obj: JSONObject): DeckGridLayoutPersisted? {
         val arr = obj.optJSONArray(KEY_BUTTONS) ?: return null
-        if (arr.length() != DeckGridLayoutPersisted.GRID_SLOT_COUNT) return null
+        val columns = obj.optInt("columns", 3)
+        val rows = obj.optInt("rows", 3)
+        if (columns !in 1..6 || rows !in 1..6 || arr.length() != columns * rows) return null
         val raw = buildList {
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: return null
@@ -184,7 +198,7 @@ object DeckGridLayoutJson {
         }
         val normalized = raw.sortedBy { it.sortIndex }.mapIndexed { idx, b -> b.copy(sortIndex = idx) }
         val name = obj.optString(KEY_PAGE_NAME).ifBlank { null }
-        return runCatching { DeckGridLayoutPersisted(normalized, name = name) }.getOrNull()
+        return DeckGridLayoutPersisted(normalized, name, columns, rows)
     }
 
     private fun buttonFromJson(o: JSONObject): DeckGridButtonPersisted? {
@@ -217,6 +231,16 @@ object DeckGridLayoutJson {
             iconToken = icon,
             enabled = enabled,
             visible = visible,
+            color = o.optString("color").ifEmpty { null },
+            gestures = o.optJSONObject("gestures")?.let { gestures ->
+                gestures.keys().asSequence().associateWith { key ->
+                    val steps = gestures.getJSONArray(key)
+                    List(steps.length()) { i ->
+                        val step = steps.getJSONObject(i)
+                        DeckStep(step.getString(KEY_INTENT_ID), step.optInt("waitMs"))
+                    }
+                }
+            }.orEmpty(),
         )
     }
 
@@ -235,6 +259,14 @@ object DeckGridLayoutJson {
         val root = JSONObject()
         root.put(KEY_SCHEMA, surface.schemaVersion)
         root.put(KEY_ACTIVE_PAGE, surface.pages.activePageIndex)
+        root.put("profileName", surface.profileName)
+        root.put("style", JSONObject().apply {
+            put("theme", surface.style.theme.name)
+            put("backdrop", surface.style.backdrop.name)
+            put("textSize", surface.style.textSize)
+            put("immersive", surface.style.immersive)
+            put("image", surface.style.image)
+        })
         val pagesArr = JSONArray()
         surface.pages.pages.forEach { grid -> pagesArr.put(gridToJson(grid)) }
         root.put(KEY_PAGES, pagesArr)
@@ -249,9 +281,8 @@ object DeckGridLayoutJson {
      */
     fun decodeMultiPage(json: String, res: Resources): DeckMultiPageSurface? = runCatching {
         val root = JSONObject(json)
-        val defaultKnobs = DeckKnobPreset.defaultKnobsFromResources(res)
         val knobsJson = root.optJSONArray(KEY_KNOBS)
-        val knobs = knobsFromJson(knobsJson) ?: defaultKnobs
+        val knobs = knobsFromJson(knobsJson) ?: DeckKnobPreset.defaultKnobsFromResources(res)
 
         // Legacy single-grid migration: wrap existing grid as page 0.
         if (!root.has(KEY_PAGES) && root.has(KEY_GRID)) {
@@ -265,21 +296,36 @@ object DeckGridLayoutJson {
             )
         }
 
-        val pagesArr = root.optJSONArray(KEY_PAGES) ?: return@runCatching null
-        if (pagesArr.length() == 0) return@runCatching null
+        decodePages(root, knobs)
+    }.getOrNull()
+
+    internal fun decodeProfile(root: JSONObject): DeckMultiPageSurface =
+        decodePages(root, requireNotNull(knobsFromJson(root.getJSONArray(KEY_KNOBS))))
+
+    private fun decodePages(root: JSONObject, knobs: DeckKnobsLayoutPersisted): DeckMultiPageSurface {
+        val pagesArr = root.getJSONArray(KEY_PAGES)
+        require(pagesArr.length() in 1..DeckPagesPersisted.MAX_PAGES)
         val grids = buildList {
             for (i in 0 until pagesArr.length()) {
-                val obj = pagesArr.optJSONObject(i) ?: return@runCatching null
-                add(gridFromJson(obj) ?: return@runCatching null)
+                add(requireNotNull(gridFromJson(pagesArr.getJSONObject(i))))
             }
         }
         val activePageIndex = root.optInt(KEY_ACTIVE_PAGE, 0)
             .coerceIn(0, grids.size - 1)
         val pages = DeckPagesPersisted(pages = grids, activePageIndex = activePageIndex)
-        DeckMultiPageSurface(
+        val style = root.optJSONObject("style")
+        return DeckMultiPageSurface(
             schemaVersion = DeckMultiPageSurface.CURRENT_SCHEMA_VERSION,
             pages = pages,
             knobs = knobs,
+            profileName = root.optString("profileName", "DeckBridge"),
+            style = if (style == null) DeckStyle() else DeckStyle(
+                theme = DeckTheme.valueOf(style.getString("theme")),
+                backdrop = DeckBackdrop.valueOf(style.getString("backdrop")),
+                textSize = style.getInt("textSize"),
+                immersive = style.getBoolean("immersive"),
+                image = style.optString("image").ifEmpty { null },
+            ),
         )
-    }.getOrNull()
+    }
 }

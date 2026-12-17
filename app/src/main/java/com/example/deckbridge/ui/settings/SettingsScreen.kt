@@ -102,6 +102,7 @@ fun SettingsScreen(
     onRefreshKeyboards: () -> Unit,
     onHostAutoDetectChanged: (Boolean) -> Unit,
     onButtonFeedbackChanged: (Boolean) -> Unit,
+    onStudio: () -> Unit,
     modifier: Modifier = Modifier,
     onApplyWindowsEndpoint: (String, Int) -> Unit = { _, _ -> },
     onTestWindowsHealth: () -> Unit = {},
@@ -125,6 +126,11 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
+                actions = {
+                    androidx.compose.material3.TextButton(onClick = touchClick(onStudio)) {
+                        Text("Studio")
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = touchClick(onNavigateBack)) {
                         Icon(

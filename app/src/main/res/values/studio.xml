@@ -1,0 +1,36 @@
+<resources>
+    <string name="studio_error">Could not apply changes. Check the file, profile name and size.</string>
+    <string name="studio_exported">Profile exported</string>
+    <string name="studio_edit">Edit</string>
+    <string name="studio_style">Style</string>
+    <string name="studio_profiles">Profiles</string>
+    <string name="studio_edit_hint">Select a pad or hold and drag to swap. Editing and preview never send commands.</string>
+    <string name="studio_preview">Preview</string>
+    <string name="studio_icon">PNG / SVG</string>
+    <string name="studio_name">Profile name</string>
+    <string name="studio_privacy">Profiles include your labels, images and macro text. Check for private content before sharing. Hosts, permissions and pairing keys stay on this phone.</string>
+    <string name="studio_duplicate">Save a copy</string>
+    <string name="studio_export">Export</string>
+    <string name="studio_share">Share</string>
+    <string name="studio_import">Import</string>
+    <string name="studio_recover">Restore previous deck</string>
+    <string name="studio_templates">Starter layouts · customize shortcuts in your apps</string>
+    <string name="studio_discard">Discard changes?</string>
+    <string name="studio_confirm">%1$d pages. Preview replaces this draft only. Review actions before saving. You can restore the previous deck after saving.</string>
+    <string name="studio_size">Grid: %1$d × %2$d</string>
+    <string name="studio_column">column</string>
+    <string name="studio_row">row</string>
+    <string name="studio_crop">Smaller grids remove trailing pads. Undo now or restore the previous deck after saving.</string>
+    <string name="studio_grid">Grid</string>
+    <string name="studio_gradient">Gradient</string>
+    <string name="studio_image">Image</string>
+    <string name="studio_immersive">Immersive</string>
+    <string name="studio_color">Pad %1$d color</string>
+    <string name="studio_tap">Tap</string>
+    <string name="studio_double">Double tap</string>
+    <string name="studio_long">Hold</string>
+    <string name="studio_sequence">Sequence</string>
+    <string name="studio_sequence_hint">Select a delay, then an action to append. Up to 8 actions and 15 seconds of waits.</string>
+    <string name="studio_remove_step">Remove last step</string>
+    <string name="studio_library">Icon library</string>
+</resources>

@@ -11,8 +11,21 @@ data class DeckMultiPageSurface(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
     val pages: DeckPagesPersisted,
     val knobs: DeckKnobsLayoutPersisted,
+    val style: DeckStyle = DeckStyle(),
+    val profileName: String = "DeckBridge",
 ) {
     companion object {
         const val CURRENT_SCHEMA_VERSION: Int = 4
     }
+
+    enum class DeckTheme { OBSIDIAN, TITANIUM, MIDNIGHT }
+    enum class DeckBackdrop { GRID, GRADIENT, IMAGE, ANIMATED }
+
+    data class DeckStyle(
+        val theme: DeckTheme = DeckTheme.OBSIDIAN,
+        val backdrop: DeckBackdrop = DeckBackdrop.GRID,
+        val textSize: Int = 14,
+        val immersive: Boolean = false,
+        val image: String? = null,
+    )
 }

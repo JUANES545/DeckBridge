@@ -16,6 +16,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.unit.sp
+import com.example.deckbridge.domain.deck.DeckGridLayoutPersisted
+import com.example.deckbridge.domain.deck.DeckStyle
+import com.example.deckbridge.domain.deck.DeckTheme
+import com.example.deckbridge.ui.studio.StudioIcon
+import com.example.deckbridge.ui.studio.studioTile
+import com.example.deckbridge.data.deck.StudioImage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -157,12 +165,17 @@ fun HardwareMirrorPanel(
     onMirrorKnobTouchRotate: ((Int, Boolean) -> Unit)? = null,
     /** Long press on the dial opens the knob editor (index 0..2). Normal drag still rotates. */
     onMirrorKnobLongPress: ((Int) -> Unit)? = null,
+    grid: DeckGridLayoutPersisted? = null,
+    style: DeckStyle = DeckStyle(),
+    onGesture: ((String, String) -> Unit)? = null,
 ) {
     val tokens = layoutDensity.toTokens()
     val now = System.currentTimeMillis()
     val activeHighlight = highlight?.takeIf { it.untilEpochMs > now }
-    val slots = if (padSlots.size >= 9) padSlots.take(9) else {
-        padSlots + List(9 - padSlots.size) {
+    val columns = grid?.columns ?: 3
+    val rows = grid?.rows ?: 3
+    val slots = if (padSlots.size >= columns * rows) padSlots else {
+        padSlots + List(columns * rows - padSlots.size) {
             MirrorPadSlot("", "—", null)
         }
     }
@@ -191,18 +204,25 @@ fun HardwareMirrorPanel(
             modifier = Modifier.wrapContentWidth(),
             verticalArrangement = Arrangement.spacedBy(tokens.padCellGap),
         ) {
-            for (r in 0..2) {
+            for (r in 0 until rows) {
                 Row(
                     modifier = Modifier.wrapContentWidth(),
                     horizontalArrangement = Arrangement.spacedBy(tokens.padCellGap),
                 ) {
-                    for (c in 0..2) {
-                        val idx = r * 3 + c
+                    for (c in 0 until columns) {
+                        val idx = r * columns + c
                         val slot = slots[idx]
+                        val cell = grid?.buttons?.getOrNull(idx)
+                        val gestures = cell?.gestures.orEmpty()
                         PadKeyTile(
                             slot = slot,
-                            padId = HardwareControlId.PadKey(r, c),
+                            padId = if (idx < 9) HardwareControlId.PadKey(idx / 3, idx % 3) else null,
                             tileIndex = idx,
+                            style = style,
+                            tint = cell?.color,
+                            onDoubleTap = if ("double" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
+                                { onGesture(slot.deckButtonId, "double") }
+                            } else null,
                             activeHighlight = activeHighlight,
                             deckActiveId = deckHighlight?.buttonId,
                             useControlSurfaceStyle = chrome == MirrorPanelChrome.Dashboard,
@@ -213,7 +233,9 @@ fun HardwareMirrorPanel(
                             },
                             onDeckLongPress = run {
                                 val target = (slot.editTargetButtonId ?: slot.deckButtonId).takeIf { it.isNotBlank() }
-                                if (onPadCellLongPress != null && target != null) {
+                                if ("long" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
+                                    { onGesture(slot.deckButtonId, "long") }
+                                } else if (onPadCellLongPress != null && target != null) {
                                     { onPadCellLongPress(target) }
                                 } else {
                                     null
@@ -266,7 +288,6 @@ fun HardwareMirrorPanel(
     fun KnobsAndPadRow(modifier: Modifier = Modifier) {
         if (chrome == MirrorPanelChrome.Dashboard) {
             val configuration = LocalConfiguration.current
-            val deviceShortestSide = min(configuration.screenWidthDp, configuration.screenHeightDp).dp
             val knobTrackWidth = tokens.dashboardKnobTrackWidth()
             val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             BoxWithConstraints(
@@ -274,20 +295,8 @@ fun HardwareMirrorPanel(
                     .fillMaxWidth()
                     .fillMaxHeight(),
             ) {
-                val cellSide = if (landscape) {
-                    dashboardPadCellSideLandscapeFillHeightDp(
-                        mirrorBoxMaxWidth = maxWidth,
-                        mirrorBoxMaxHeight = maxHeight,
-                        tokens = tokens,
-                    )
-                } else {
-                    dashboardPadCellSideDp(
-                        mirrorBoxMaxWidth = maxWidth,
-                        mirrorBoxMaxHeight = maxHeight,
-                        deviceShortestSide = deviceShortestSide,
-                        tokens = tokens,
-                    )
-                }
+                val width = ((maxWidth - knobTrackWidth - tokens.knobPadRowGap - tokens.padCellGap * (columns - 1)) / columns).coerceAtLeast(1.dp)
+                val height = ((maxHeight - tokens.padCellGap * (rows - 1)) / rows).coerceAtLeast(1.dp)
                 Row(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -300,7 +309,7 @@ fun HardwareMirrorPanel(
                         verticalArrangement = Arrangement.spacedBy(tokens.knobColumnInterItemSpacing),
                     )
                     PadGridCells { _, _ ->
-                        Modifier.size(cellSide)
+                        Modifier.size(width.coerceAtMost(if (landscape) 236.dp else 180.dp), height.coerceAtMost(172.dp))
                     }
                 }
             }
@@ -791,12 +800,8 @@ private fun KnobVisual(
                                 ),
                             )
                         } else {
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
-                                ),
-                            )
+                            Brush.sweepGradient(listOf(Color(0xFF303744), Color(0xFFADB7C2), Color(0xFF424959),
+                                Color(0xFF171B23), Color(0xFF8D98A5), Color(0xFF303744)))
                         },
                     )
                     .border(ringW, ringColor, CircleShape),
@@ -864,26 +869,31 @@ private fun KnobVisual(
 @Composable
 private fun PadKeyTile(
     slot: MirrorPadSlot,
-    padId: HardwareControlId.PadKey,
+    padId: HardwareControlId.PadKey?,
     tileIndex: Int,
     activeHighlight: HardwareMirrorHighlight?,
     deckActiveId: String?,
     useControlSurfaceStyle: Boolean,
     onDeckTapped: (() -> Unit)?,
     onDeckLongPress: (() -> Unit)? = null,
+    onDoubleTap: (() -> Unit)? = null,
+    style: DeckStyle = DeckStyle(),
+    tint: String? = null,
     tokens: MirrorLayoutTokens,
     modifier: Modifier = Modifier,
 ) {
-    val hardwareOn = activeHighlight?.control == padId
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val hardwareOn = padId != null && activeHighlight?.control == padId
     val deckOn = deckActiveId != null && deckActiveId == slot.deckButtonId && slot.deckButtonId.isNotBlank()
-    val isOn = hardwareOn || deckOn
+    val isOn = hardwareOn || deckOn || pressed
     val scale by animateFloatAsState(
         targetValue = if (isOn) 0.94f else 1f,
         animationSpec = tween(
             durationMillis = if (isOn) 95 else 380,
             easing = FastOutSlowInEasing,
         ),
-        label = "padScale${padId.row}${padId.col}",
+        label = "padScale$tileIndex",
     )
     val shape = RoundedCornerShape(tokens.padCorner)
     val densePads = tokens.statusIsDenseTypography
@@ -919,7 +929,6 @@ private fun PadKeyTile(
     } else {
         null
     }
-    val interaction = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
@@ -932,6 +941,7 @@ private fun PadKeyTile(
                             indication = ripple(bounded = true),
                             onClick = touchClick(onDeckTapped),
                             onLongClick = touchClick(onDeckLongPress),
+                            onDoubleClick = onDoubleTap?.let { touchClick(it) },
                         )
                     }
                     onDeckTapped != null -> {
@@ -957,6 +967,10 @@ private fun PadKeyTile(
                 .background(
                     brush = when {
                         useControlSurfaceStyle && isOn -> checkNotNull(activeBrush)
+                        useControlSurfaceStyle && (tint != null || style.theme != DeckTheme.OBSIDIAN) -> {
+                            val tile = studioTile(style.theme, tint)
+                            Brush.verticalGradient(listOf(tile, lerp(tile, Color.Black, .35f)))
+                        }
                         useControlSurfaceStyle -> checkNotNull(idleBrush)
                         isOn -> Brush.linearGradient(listOf(activeBg, activeBg))
                         else -> Brush.linearGradient(listOf(baseBg, baseBg))
@@ -1001,7 +1015,9 @@ private fun PadKeyTile(
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
+                    if (slot.iconToken?.startsWith(StudioImage.PREFIX) == true) {
+                        StudioIcon(slot.iconToken, Modifier.fillMaxSize())
+                    } else Text(
                         text = deckGridSlotGlyph(slot.iconToken),
                         style = glyphStyle,
                         color = if (useControlSurfaceStyle) {
@@ -1014,8 +1030,10 @@ private fun PadKeyTile(
                 Text(
                     text = slot.title.ifBlank { "—" },
                     style = titleTypo,
+                    fontSize = if (useControlSurfaceStyle) style.textSize.sp else titleTypo.fontSize,
+                    lineHeight = if (useControlSurfaceStyle) (style.textSize + 2).sp else titleTypo.lineHeight,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = if (useControlSurfaceStyle) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (useControlSurfaceStyle) {
                         Color.White.copy(alpha = 0.96f)

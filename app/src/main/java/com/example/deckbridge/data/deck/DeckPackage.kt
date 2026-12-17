@@ -1,0 +1,144 @@
+package com.example.deckbridge.data.deck
+
+import com.example.deckbridge.domain.deck.DeckBackdrop
+import com.example.deckbridge.domain.deck.DeckGridActionKind
+import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
+import com.example.deckbridge.domain.deck.DeckGridLayoutPersisted
+import com.example.deckbridge.domain.deck.DeckMultiPageSurface
+import com.example.deckbridge.domain.deck.DeckStep
+import com.example.deckbridge.domain.model.DeckButtonIntent
+import com.fasterxml.jackson.core.JsonFactory
+import com.fasterxml.jackson.core.JsonParser
+import com.fasterxml.jackson.core.StreamReadConstraints
+import okio.buffer
+import okio.source
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.InputStream
+import java.nio.ByteBuffer
+import java.util.UUID
+
+/** Portable data is an allowlisted projection, never a dump of Android preferences. */
+object DeckPackage {
+    const val LIMIT = 1024 * 1024
+    private val id = Regex("[a-zA-Z0-9_-]{1,64}")
+    private val color = Regex("#[a-fA-F0-9]{6}")
+    private val parser = JsonFactory().apply {
+        enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+        setStreamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(16).maxNumberLength(10).build())
+    }
+
+    fun read(input: InputStream, limit: Int = LIMIT): ByteArray = input.source().buffer().use {
+        require(!it.request(limit.toLong() + 1))
+        it.readByteArray()
+    }
+
+    fun encode(surface: DeckMultiPageSurface): ByteArray {
+        val json = JSONObject().put("format", "deckbridge").put("version", 1)
+            .put("name", surface.profileName).put("deck", JSONObject(DeckGridLayoutJson.encodeMultiPage(surface)))
+        return json.toString().toByteArray().also { require(it.size <= LIMIT) }
+    }
+
+    fun decode(bytes: ByteArray): DeckMultiPageSurface {
+        require(bytes.size in 1..LIMIT)
+        val text = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        parser.createParser(text).use {
+            require(it.nextToken() == com.fasterxml.jackson.core.JsonToken.START_OBJECT)
+            it.skipChildren()
+            require(it.nextToken() == null)
+        }
+        val root = JSONObject(text)
+        require(root.get("format") == "deckbridge" && root.get("version") == 1)
+        val name = root.get("name") as? String ?: error("Missing name")
+        require(name.isNotBlank() && name.length <= 64)
+        val deck = root.getJSONObject("deck")
+        if (!deck.has("profileName")) deck.put("profileName", name)
+        if (!deck.has("style")) deck.put("style", JSONObject()
+            .put("theme", "OBSIDIAN").put("textSize", 14).put("backdrop", "GRID").put("immersive", false))
+        val pages = deck.getJSONArray("pages")
+        require(pages.length() in 1..10)
+        repeat(pages.length()) {
+            val page = pages.getJSONObject(it)
+            if (!page.has("columns")) page.put("columns", 3)
+            if (!page.has("rows")) page.put("rows", 3)
+        }
+        val surface = DeckGridLayoutJson.decodeProfile(deck)
+        require(surface.profileName == name && surface.style.textSize in 10..24)
+        require(surface.style.backdrop != DeckBackdrop.IMAGE || surface.style.image != null)
+        surface.style.image?.let { StudioImage.validate(it, 1280) }
+        val ids = mutableSetOf<String>()
+        for (grid in surface.pages.pages) {
+            require(grid.name.orEmpty().length <= 64)
+            for (button in grid.buttons) {
+                require(id.matches(button.id) && !button.id.startsWith("audio_") && ids.add(button.id))
+                require(button.label.length <= 100 && button.subtitle.length <= 200)
+                require(button.color == null || color.matches(button.color))
+                button.iconToken?.let {
+                    if (!id.matches(it)) StudioImage.validate(it, 256)
+                }
+                validatePayload(button.kind, button.payload)
+                val checked = if (button.kind == DeckGridActionKind.NOOP) button.copy(label = "_") else button
+                require(DeckGridEditValidator.validate(checked) == null)
+                button.gestures.forEach { (gesture, steps) ->
+                    require(gesture in setOf("tap", "double", "long"))
+                    validateSteps(steps)
+                }
+            }
+        }
+        val knobIds = listOf("knob_top", "knob_middle", "knob_bottom")
+        surface.knobs.sortedKnobs().forEachIndexed { index, knob ->
+            require(knob.id == knobIds[index] && knob.label.length <= 100 && knob.subtitle.length <= 200)
+            require(knob.iconToken == null || id.matches(knob.iconToken))
+            require(DeckKnobEditValidator.validate(knob) == null)
+            listOf(knob.rotateCcw, knob.rotateCw, knob.press).forEach { validatePayload(it.kind, it.payload) }
+        }
+        // The legacy decoder is deliberately lenient. Reject coercions, dropped keys and repairs on import.
+        require(sameJson(root, JSONObject(encode(surface).toString(Charsets.UTF_8))))
+        return surface
+    }
+
+    private fun sameJson(a: Any, b: Any): Boolean = when {
+        a is JSONObject && b is JSONObject -> a.length() == b.length() &&
+            a.keys().asSequence().all { b.has(it) && sameJson(a.get(it), b.get(it)) }
+        a is JSONArray && b is JSONArray -> a.length() == b.length() &&
+            (0 until a.length()).all { sameJson(a.get(it), b.get(it)) }
+        else -> a == b
+    }
+
+    private fun validatePayload(kind: DeckGridActionKind, payload: Map<String, String>) {
+        if (kind == DeckGridActionKind.TEXT) {
+            require(payload.keys == setOf("literal") && payload.getValue("literal").length <= 2000)
+        } else require(payload.isEmpty())
+    }
+
+    fun validateSteps(steps: List<DeckStep>) {
+        require(steps.size in 1..8 && steps.all { it.waitMs in 0..5000 } && steps.sumOf { it.waitMs } <= 15000)
+        steps.forEach {
+            when (DeckGridIntentCodec.intentFromId(it.intentId, emptyMap())) {
+                is DeckButtonIntent.KeyboardChord, is DeckButtonIntent.SystemMedia, is DeckButtonIntent.SingleKey -> Unit
+                else -> error("Unsupported sequence action")
+            }
+        }
+    }
+}
+
+fun DeckGridLayoutPersisted.resizeGrid(width: Int, height: Int): DeckGridLayoutPersisted {
+    require(width in 1..6 && height in 1..6)
+    val ordered = sortedButtons()
+    return copy(columns = width, rows = height, buttons = List(width * height) { index ->
+        ordered.getOrNull(index) ?: DeckGridButtonPersisted(
+            "btn_${UUID.randomUUID()}", index, "", "", DeckGridActionKind.NOOP, DeckButtonIntent.Noop.intentId,
+        )
+    })
+}
+
+fun DeckGridLayoutPersisted.swapButtons(from: Int, to: Int): DeckGridLayoutPersisted {
+    val cells = sortedButtons().toMutableList()
+    cells[from] = cells[to].copy(sortIndex = from).also { cells[to] = cells[from].copy(sortIndex = to) }
+    return copy(buttons = cells)
+}
+
+fun DeckGridLayoutPersisted.pasteButton(index: Int, source: DeckGridButtonPersisted): DeckGridLayoutPersisted =
+    copy(buttons = sortedButtons().mapIndexed { i, target ->
+        if (i == index) source.copy(id = target.id, sortIndex = i) else target
+    })

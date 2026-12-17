@@ -1,0 +1,36 @@
+<resources>
+    <string name="studio_error">No se aplicaron los cambios. Revisa el archivo, el nombre y el tamaño.</string>
+    <string name="studio_exported">Perfil exportado</string>
+    <string name="studio_edit">Editar</string>
+    <string name="studio_style">Estilo</string>
+    <string name="studio_profiles">Perfiles</string>
+    <string name="studio_edit_hint">Elige una tecla o mantenla pulsada y arrastra para intercambiar. La edición y la vista previa no envían comandos.</string>
+    <string name="studio_preview">Vista previa</string>
+    <string name="studio_icon">PNG / SVG</string>
+    <string name="studio_name">Nombre del perfil</string>
+    <string name="studio_privacy">El perfil incluye tus etiquetas, imágenes y textos de macros. Revisa el contenido antes de compartir. Los equipos, permisos y claves de enlace no se exportan.</string>
+    <string name="studio_duplicate">Guardar copia</string>
+    <string name="studio_export">Exportar</string>
+    <string name="studio_share">Compartir</string>
+    <string name="studio_import">Importar</string>
+    <string name="studio_recover">Restaurar panel anterior</string>
+    <string name="studio_templates">Plantillas · ajusta los atajos en tus aplicaciones</string>
+    <string name="studio_discard">¿Descartar cambios?</string>
+    <string name="studio_confirm">%1$d páginas. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Después puedes restaurar el panel anterior.</string>
+    <string name="studio_size">Cuadrícula: %1$d × %2$d</string>
+    <string name="studio_column">columna</string>
+    <string name="studio_row">fila</string>
+    <string name="studio_crop">Al reducir la cuadrícula se quitan las últimas teclas. Puedes deshacer el cambio o restaurar el panel anterior después de guardar.</string>
+    <string name="studio_grid">Cuadrícula</string>
+    <string name="studio_gradient">Degradado</string>
+    <string name="studio_image">Imagen</string>
+    <string name="studio_immersive">Inmersivo</string>
+    <string name="studio_color">Color de la tecla %1$d</string>
+    <string name="studio_tap">Toque</string>
+    <string name="studio_double">Doble toque</string>
+    <string name="studio_long">Pulsación larga</string>
+    <string name="studio_sequence">Secuencia</string>
+    <string name="studio_sequence_hint">Elige la espera y después la acción. Máximo 8 acciones y 15 segundos de espera total.</string>
+    <string name="studio_remove_step">Quitar último paso</string>
+    <string name="studio_library">Biblioteca de iconos</string>
+</resources>

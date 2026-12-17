@@ -1,0 +1,320 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
+package com.example.deckbridge.ui.studio
+
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.deckbridge.R
+import com.example.deckbridge.data.deck.*
+import com.example.deckbridge.data.preferences.deckBridgePreferences
+import com.example.deckbridge.data.preferences.profileLibrary
+import com.example.deckbridge.data.preferences.readPreviousDeck
+import com.example.deckbridge.data.preferences.saveProfile
+import com.example.deckbridge.data.repository.DeckBridgeRepository
+import com.example.deckbridge.domain.deck.*
+import com.example.deckbridge.ui.ModalButtonTouches
+import com.example.deckbridge.ui.touchClick
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
+import kotlin.math.roundToInt
+
+@Composable
+internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) {
+    val state by repository.appState.collectAsStateWithLifecycle()
+    val initial = state.studioDeck ?: return
+    val editor = remember { StudioEditor(initial) }
+    val deck by editor.draft.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val store = remember { context.deckBridgePreferences() }
+    val scope = rememberCoroutineScope()
+    val messages = remember { SnackbarHostState() }
+    var busy by remember { mutableStateOf(false) }
+    var discard by remember { mutableStateOf(false) }
+    var candidate by remember { mutableStateOf<DeckMultiPageSurface?>(null) }
+    var profiles by remember { mutableStateOf(emptyMap<String, String>()) }
+    var tab by remember { mutableIntStateOf(0) }
+    var selected by remember { mutableIntStateOf(0) }
+    var copied by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf(false) }
+    val page = deck.pages.activePage
+    val index = selected.coerceIn(page.buttons.indices)
+    val cell = page.buttons[index]
+    val error = stringResource(R.string.studio_error)
+    fun runTask(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                scope.launch { messages.showSnackbar("$error (${e.javaClass.simpleName})") }
+            } finally {
+                busy = false
+            }
+        }
+    }
+    fun leave() {
+        if (!busy) {
+            if (editor.original != deck) discard = true else onBack()
+        }
+    }
+    BackHandler { leave() }
+    LaunchedEffect(Unit) { runTask { profiles = withContext(Dispatchers.IO) { store.profileLibrary() } } }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            candidate = withContext(Dispatchers.IO) {
+                DeckPackage.decode(DeckPackage.read(requireNotNull(context.contentResolver.openInputStream(uri))))
+            }
+        }
+    }
+    suspend fun checkedExport(): ByteArray = withContext(Dispatchers.Default) {
+        DeckPackage.encode(deck).also { DeckPackage.decode(it) }
+    }
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) runTask {
+            val bytes = checkedExport()
+            withContext(Dispatchers.IO) {
+                requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            }
+            scope.launch { messages.showSnackbar(context.getString(R.string.studio_exported)) }
+        }
+    }
+    var pickingBackground by remember { mutableStateOf(false) }
+    val artwork = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            val image = withContext(Dispatchers.IO) {
+                val bytes = DeckPackage.read(requireNotNull(context.contentResolver.openInputStream(uri)), 4 * DeckPackage.LIMIT)
+                StudioImage.normalize(bytes, if (pickingBackground) 1280 else 192)
+            }
+            if (pickingBackground) editor.edit(deck.copy(style = deck.style.copy(image = image, backdrop = DeckBackdrop.IMAGE)))
+            else editor.button(index) { it.copy(iconToken = image) }
+        }
+    }
+    fun chooseImage(background: Boolean) {
+        pickingBackground = background
+        artwork.launch(arrayOf("image/png", "image/svg+xml"))
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Studio") },
+                navigationIcon = { TextButton(onClick = touchClick { leave() }) { Text("‹", fontSize = 30.sp) } },
+                actions = {
+                    TextButton(enabled = editor.canUndo && !busy, onClick = touchClick(editor::undo)) { Text("↶", fontSize = 24.sp) }
+                    TextButton(enabled = editor.canRedo && !busy, onClick = touchClick(editor::redo)) { Text("↷", fontSize = 24.sp) }
+                    Button(enabled = !busy && deck != editor.original, onClick = touchClick {
+                        runTask {
+                            repository.saveStudioDeck(editor.original, deck, restore = true)
+                            onBack()
+                        }
+                    }) { Text(stringResource(R.string.settings_lan_apply)) }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(messages) },
+    ) { padding ->
+        Column(
+            Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()
+                .verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.studio_edit, R.string.studio_style, R.string.studio_profiles).forEachIndexed { i, label ->
+                    FilterChip(tab == i, touchClick { tab = i }, label = { Text(stringResource(label)) })
+                }
+            }
+            if (tab != 2) {
+                Text(stringResource(R.string.studio_edit_hint), style = MaterialTheme.typography.bodySmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    deck.pages.pages.forEachIndexed { i, grid ->
+                        FilterChip(deck.pages.activePageIndex == i, touchClick {
+                            selected = 0
+                            editor.edit(deck.copy(pages = deck.pages.copy(activePageIndex = i)))
+                        }, label = { Text(grid.name ?: stringResource(R.string.deck_page_number, i + 1)) })
+                    }
+                    FilterChip(preview, touchClick { preview = !preview }, label = { Text(stringResource(R.string.studio_preview)) })
+                }
+                EditGrid(page, deck.style, index, preview, { selected = it }) { from, to ->
+                    editor.grid { it.swapButtons(from, to) }
+                    selected = to
+                }
+            }
+            if (!preview && tab == 0) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = touchClick { editor.copy(index); copied = true }) { Text(stringResource(R.string.deck_action_copy)) }
+                    OutlinedButton(enabled = copied, onClick = touchClick { editor.paste(index) }) { Text(stringResource(R.string.deck_action_paste)) }
+                    OutlinedButton(onClick = touchClick { chooseImage(false) }) { Text(stringResource(R.string.studio_icon)) }
+                }
+                OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
+                    label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                StudioBindings(cell) { changed -> editor.button(index) { changed } }
+            }
+            if (!preview && tab == 1) {
+                StudioStyleControls(editor, deck, index) { chooseImage(true) }
+            }
+            if (tab == 2) {
+                OutlinedTextField(deck.profileName, { editor.edit(deck.copy(profileName = it.take(64))) },
+                    label = { Text(stringResource(R.string.studio_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text(stringResource(R.string.studio_privacy), style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioButton(R.string.studio_duplicate) {
+                        runTask {
+                            val bytes = checkedExport()
+                            profiles = withContext(Dispatchers.IO) {
+                                store.saveProfile(deck.profileName, bytes.toString(Charsets.UTF_8))
+                                store.profileLibrary()
+                            }
+                        }
+                    }
+                    StudioButton(R.string.studio_export) { exportFile.launch("Profile.deckbridge") }
+                    StudioButton(R.string.studio_share) {
+                        runTask {
+                            val bytes = checkedExport()
+                            val file = withContext(Dispatchers.IO) {
+                                val folder = File(context.cacheDir, "shared-profiles")
+                                check(folder.isDirectory || folder.mkdir())
+                                folder.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 86400000L }
+                                    ?.forEach { it.delete() }
+                                File(folder, "${UUID.randomUUID()}.deckbridge").also { it.writeBytes(bytes) }
+                            }
+                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.profiles", file)
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "application/octet-stream"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }, null))
+                        }
+                    }
+                    StudioButton(R.string.studio_import) { importFile.launch(arrayOf("*/*")) }
+                    StudioButton(R.string.studio_recover) {
+                        runTask {
+                            candidate = withContext(Dispatchers.IO) {
+                                requireNotNull(DeckGridLayoutJson.decodeMultiPage(requireNotNull(store.readPreviousDeck()), context.resources))
+                            }
+                        }
+                    }
+                }
+                profiles.forEach { (name, json) ->
+                    OutlinedButton(onClick = touchClick {
+                        runTask { candidate = withContext(Dispatchers.Default) { DeckPackage.decode(json.toByteArray()) } }
+                    }) { Text(name) }
+                }
+                Text(stringResource(R.string.studio_templates), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    studioTemplates.keys.forEach { name ->
+                        OutlinedButton(onClick = touchClick {
+                            candidate = deck.template(name) { id ->
+                                studioActions.firstOrNull { it.intentId == id }?.let { context.getString(it.labelRes) }.orEmpty()
+                            }
+                        }) { Text(name) }
+                    }
+                }
+            }
+        }
+    }
+    if (discard || candidate != null) {
+        AlertDialog(
+            onDismissRequest = { candidate = null; discard = false },
+            title = { Text(if (discard) stringResource(R.string.studio_discard) else candidate?.profileName.orEmpty()) },
+            text = { if (!discard) Text(stringResource(R.string.studio_confirm, candidate!!.pages.pages.size)) },
+            confirmButton = {
+                ModalButtonTouches {
+                    TextButton(onClick = touchClick {
+                        if (discard) onBack() else {
+                            editor.restore(requireNotNull(candidate))
+                            candidate = null
+                            selected = 0
+                            preview = true
+                            tab = 0
+                        }
+                    }) { Text(stringResource(if (discard) R.string.studio_discard else R.string.studio_preview)) }
+                }
+            },
+            dismissButton = {
+                ModalButtonTouches {
+                    TextButton(onClick = touchClick { discard = false; candidate = null }) { Text(stringResource(R.string.grid_edit_cancel)) }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+internal fun StudioButton(label: Int, action: () -> Unit) {
+    OutlinedButton(onClick = touchClick(action)) { Text(stringResource(label)) }
+}
+
+@Composable
+private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: Int, preview: Boolean,
+    select: (Int) -> Unit, drop: (Int, Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().background(studioBase(style.theme))) {
+        StudioBackdrop(style, Modifier.matchParentSize())
+        Column {
+            repeat(page.rows) { row ->
+                Row {
+                    repeat(page.columns) { column ->
+                        val index = row * page.columns + column
+                        val cell = page.buttons[index]
+                        var offset by remember(cell.id) { mutableStateOf(Offset.Zero) }
+                        val drag = if (preview) Modifier else Modifier.pointerInput(page, index) {
+                            detectDragGesturesAfterLongPress(
+                                onDragCancel = { offset = Offset.Zero },
+                                onDragEnd = {
+                                    val x = column + (offset.x / size.width).roundToInt()
+                                    val y = row + (offset.y / size.height).roundToInt()
+                                    offset = Offset.Zero
+                                    if (x in 0 until page.columns && y in 0 until page.rows) drop(index, y * page.columns + x)
+                                },
+                            ) { change, delta -> change.consume(); offset += delta }
+                        }
+                        Column(
+                            Modifier.weight(1f).height(96.dp).zIndex(if (offset == Offset.Zero) 0f else 1f)
+                                .graphicsLayer { translationX = offset.x; translationY = offset.y }
+                                .then(drag).clickable(enabled = !preview, onClick = touchClick { select(index) })
+                                .padding(3.dp).background(studioTile(style.theme, cell.color), RoundedCornerShape(12.dp))
+                                .border(2.dp, if (!preview && index == selected) Color.Cyan else Color.Transparent, RoundedCornerShape(12.dp)),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                        ) {
+                            StudioIcon(cell.iconToken, Modifier.size(32.dp))
+                            Text(cell.label.ifBlank { "${index + 1}" }, color = Color.White, fontSize = style.textSize.sp,
+                                textAlign = TextAlign.Center, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

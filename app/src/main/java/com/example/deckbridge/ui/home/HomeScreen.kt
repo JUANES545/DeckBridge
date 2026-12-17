@@ -107,11 +107,21 @@ import com.example.deckbridge.ui.hardware.MirrorLayoutDensity
 import com.example.deckbridge.ui.hardware.MirrorPadSlot
 import com.example.deckbridge.ui.hardware.MirrorPanelChrome
 import com.example.deckbridge.ui.theme.DeckBridgeTheme
+import com.example.deckbridge.domain.deck.DeckStyle
+import com.example.deckbridge.domain.deck.DeckBackdrop
+import com.example.deckbridge.ui.studio.StudioBackdrop
+import com.example.deckbridge.ui.studio.studioBase
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 @Composable
 fun HomeScreen(
     state: AppState,
     onDeckButtonTapped: (String) -> Unit,
     onDeckButtonLongPress: (String) -> Unit = {},
+    onGesture: ((String, String) -> Unit)? = null,
     onMirrorKnobTouchRotate: (Int, Boolean) -> Unit = { _, _ -> },
     /** Long press on a mirror knob (index 0..2) opens its editor. */
     onMirrorKnobLongPress: (Int) -> Unit = {},
@@ -134,7 +144,20 @@ fun HomeScreen(
 ) {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val surface = Color(0xFF050508)
+    val style = state.studioDeck?.style ?: DeckStyle()
+    val surface = studioBase(style.theme)
+    val view = LocalView.current
+    DisposableEffect(style.immersive, view) {
+        val window = (view.context as? android.app.Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (style.immersive && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose {
+            if (style.immersive) controller?.show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
 
     // ── Page navigation state ─────────────────────────────────────────────────
     val pageCount = state.deckPageCount.coerceAtLeast(1)
@@ -187,11 +210,12 @@ fun HomeScreen(
                 .padding(innerPadding)
                 .fillMaxSize(),
         ) {
-            DashboardHexBackground(Modifier.fillMaxSize())
+            if (style.backdrop == DeckBackdrop.GRID) DashboardHexBackground(Modifier.fillMaxSize())
+            else StudioBackdrop(style, Modifier.fillMaxSize())
             // Animated overlay at the root Box level → covers the full screen including
             // the landscape side-chrome panel.  All UI layers above are transparent or
             // semi-transparent so the animation shows through everywhere.
-            if (showEnergyPulses) {
+            if (showEnergyPulses && style.backdrop in setOf(DeckBackdrop.GRID, DeckBackdrop.ANIMATED)) {
                 DashboardAnimatedOverlay(
                     theme = state.animatedBackgroundTheme,
                     modifier = Modifier.fillMaxSize(),
@@ -262,6 +286,9 @@ fun HomeScreen(
                                     knobMirrorRotation = state.knobMirrorRotation,
                                     diagSummary = state.hardwareDiagSummary,
                                     padSlots = pagePadSlots,
+                                    grid = state.studioDeck?.pages?.pages?.getOrNull(page),
+                                    style = style,
+                                    onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.hostPlatform,
                                     modifier = Modifier
@@ -387,6 +414,9 @@ fun HomeScreen(
                                     knobMirrorRotation = state.knobMirrorRotation,
                                     diagSummary = state.hardwareDiagSummary,
                                     padSlots = pagePadSlots,
+                                    grid = state.studioDeck?.pages?.pages?.getOrNull(page),
+                                    style = style,
+                                    onGesture = onGesture,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.hostPlatform,
                                     modifier = Modifier.fillMaxWidth(),
