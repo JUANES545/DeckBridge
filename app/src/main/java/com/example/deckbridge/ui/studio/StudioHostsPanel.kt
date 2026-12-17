@@ -32,6 +32,14 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+internal fun studioError(e: Exception): Int = when (e) {
+    is DeckPackage.UnsupportedVersion -> R.string.studio_version_error
+    is DeckPackage.InvalidGrid -> R.string.studio_grid_error
+    is DeckPackage.Oversized -> R.string.studio_size_error
+    is java.io.FileNotFoundException, is SecurityException -> R.string.studio_file_error
+    else -> R.string.studio_error
+}
+
 private suspend fun readQr(context: android.content.Context, uri: Uri): String {
     val image = withContext(Dispatchers.IO) { InputImage.fromFilePath(context, uri) }
     val scanner = BarcodeScanning.getClient(
@@ -80,7 +88,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
                 message = "$error · HTTP ${e.code}"
             } catch (e: Exception) {
                 // URI and network exceptions can include invitation or credential material.
-                message = "$error · ${e.javaClass.simpleName}"
+                message = if (e is java.io.IOException) error else context.getString(studioError(e))
             } finally { busy = false }
         }
     }

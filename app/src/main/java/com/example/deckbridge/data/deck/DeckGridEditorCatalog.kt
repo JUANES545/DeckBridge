@@ -190,6 +190,7 @@ object DeckGridEditorCatalog {
         DeckIconTokenOption("volume_mute", R.string.deck_action_mute),
         DeckIconTokenOption("volume_up", R.string.grid_edit_media_vol_up),
         DeckIconTokenOption("volume_down", R.string.grid_edit_media_vol_down),
+        DeckIconTokenOption("volume_down", R.string.grid_edit_media_vol_down),
         DeckIconTokenOption("play_pause", R.string.grid_edit_media_play_pause),
         DeckIconTokenOption("previous_track", R.string.grid_edit_media_prev),
         DeckIconTokenOption("next_track", R.string.grid_edit_media_next),

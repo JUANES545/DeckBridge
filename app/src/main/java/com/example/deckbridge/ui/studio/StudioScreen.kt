@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +70,6 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     val page = deck.pages.activePage
     val index = selected.coerceIn(page.buttons.indices)
     val cell = page.buttons[index]
-    val error = stringResource(R.string.studio_error)
     fun runTask(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -79,7 +79,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                scope.launch { messages.showSnackbar("$error (${e.javaClass.simpleName})") }
+                scope.launch { messages.showSnackbar(context.getString(studioError(e))) }
             } finally {
                 busy = false
             }
@@ -252,7 +252,12 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
         AlertDialog(
             onDismissRequest = { candidate = null; discard = false },
             title = { Text(if (discard) stringResource(R.string.studio_discard) else candidate?.profileName.orEmpty()) },
-            text = { if (!discard) Text(stringResource(R.string.studio_confirm, candidate!!.pages.pages.size)) },
+            text = {
+                candidate?.let {
+                    val count = it.pages.pages.size
+                    Text(pluralStringResource(R.plurals.studio_confirm, count, count))
+                }
+            },
             confirmButton = {
                 ModalButtonTouches {
                     TextButton(onClick = touchClick {
@@ -311,7 +316,7 @@ private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: 
                                 .border(2.dp, if (!preview && index == selected) Color.Cyan else Color.Transparent, RoundedCornerShape(12.dp)),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
-                            StudioIcon(cell.iconToken, Modifier.size(32.dp))
+                            StudioIcon(DeckGridMacroMapper.iconFor(cell.intentId, cell.iconToken), Modifier.size(32.dp))
                             Text(cell.label.ifBlank { "${index + 1}" }, color = Color.White, fontSize = style.textSize.sp,
                                 textAlign = TextAlign.Center, maxLines = 2)
                         }

@@ -39,7 +39,14 @@
     <string name="studio_recover">Restaurar panel anterior</string>
     <string name="studio_templates">Plantillas · ajusta los atajos en tus aplicaciones</string>
     <string name="studio_discard">¿Descartar cambios?</string>
-    <string name="studio_confirm">%1$d páginas. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Después puedes restaurar el panel anterior.</string>
+    <string name="studio_version_error">Versión de perfil no compatible. Usa .deckbridge v1.</string>
+    <string name="studio_grid_error">Cuadrícula incompleta. Cada página necesita un botón por celda.</string>
+    <string name="studio_size_error">El archivo supera el tamaño permitido.</string>
+    <string name="studio_file_error">No se puede acceder al archivo. Elige otra ubicación.</string>
+    <plurals name="studio_confirm">
+        <item quantity="one">%1$d página. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Puedes restaurar el panel anterior.</item>
+        <item quantity="other">%1$d páginas. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Puedes restaurar el panel anterior.</item>
+    </plurals>
     <string name="studio_size">Cuadrícula: %1$d × %2$d</string>
     <string name="studio_column">columna</string>
     <string name="studio_row">fila</string>

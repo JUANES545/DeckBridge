@@ -31,17 +31,21 @@ class DeckPackageTest {
             assertEquals(resized, DeckPackage.decode(DeckPackage.encode(resized)))
         }
 
-        @Test fun agentProfilesRoundTripIncludingPngGestureAndUnnamedPage() {
-            for (name in listOf("Media.deckbridge", "studio-roundtrip.deckbridge")) {
-                val bytes = DeckPackage.read(requireNotNull(javaClass.getResourceAsStream("/$name")))
-                val imported = DeckPackage.decode(bytes)
-                val exported = DeckPackage.encode(imported)
-                assertEquals(imported, DeckPackage.decode(exported))
-                if (name.startsWith("studio")) {
-                    assertNotNull(imported.style.image)
-                    assertEquals("deck.intent.media.next_track", imported.pages.activePage.buttons.single()
-                        .gestures.getValue("double").single().intentId)
-                }
+    }
+
+    @Test fun agentProfilesRoundTripIncludingPngGestureAndUnnamedPage() {
+        for (name in listOf("Media.deckbridge", "studio-roundtrip.deckbridge")) {
+            val bytes = DeckPackage.read(requireNotNull(javaClass.getResourceAsStream("/$name")))
+            val imported = DeckPackage.decode(bytes)
+            val exported = DeckPackage.encode(imported)
+            assertEquals(imported, DeckPackage.decode(exported))
+            if (name.startsWith("studio")) {
+                assertNotNull(imported.style.image)
+                assertEquals("deck.intent.media.next_track", imported.pages.activePage.buttons.single()
+                    .gestures.getValue("double").single().intentId)
+            } else {
+                val icons = DeckGridMacroMapper.toMacroButtons(imported.pages.activePage).mapNotNull { it.iconToken }
+                assertEquals(6, icons.distinct().size)
             }
         }
     }

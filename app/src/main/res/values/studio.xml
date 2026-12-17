@@ -39,7 +39,14 @@
     <string name="studio_recover">Restore previous deck</string>
     <string name="studio_templates">Starter layouts · customize shortcuts in your apps</string>
     <string name="studio_discard">Discard changes?</string>
-    <string name="studio_confirm">%1$d pages. Preview replaces this draft only. Review actions before saving. You can restore the previous deck after saving.</string>
+    <string name="studio_version_error">This profile version is not supported. Use .deckbridge v1.</string>
+    <string name="studio_grid_error">Incomplete grid. Each page needs one button for every cell.</string>
+    <string name="studio_size_error">The file exceeds the size limit.</string>
+    <string name="studio_file_error">Cannot access this file. Choose another location.</string>
+    <plurals name="studio_confirm">
+        <item quantity="one">%1$d page. Preview replaces only the draft. Review actions before saving. You can restore the previous deck.</item>
+        <item quantity="other">%1$d pages. Preview replaces only the draft. Review actions before saving. You can restore the previous deck.</item>
+    </plurals>
     <string name="studio_size">Grid: %1$d × %2$d</string>
     <string name="studio_column">column</string>
     <string name="studio_row">row</string>

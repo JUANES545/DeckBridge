@@ -20,6 +20,9 @@ import java.util.UUID
 
 /** Portable data is an allowlisted projection, never a dump of Android preferences. */
 object DeckPackage {
+    class UnsupportedVersion : IllegalArgumentException()
+    class InvalidGrid : IllegalArgumentException()
+    class Oversized : IllegalArgumentException()
     const val LIMIT = 1024 * 1024
     private val id = Regex("[a-zA-Z0-9_-]{1,64}")
     private val color = Regex("#[a-fA-F0-9]{6}")
@@ -29,7 +32,7 @@ object DeckPackage {
     }
 
     fun read(input: InputStream, limit: Int = LIMIT): ByteArray = input.source().buffer().use {
-        require(!it.request(limit.toLong() + 1))
+        if (it.request(limit.toLong() + 1)) throw Oversized()
         it.readByteArray()
     }
 
@@ -48,10 +51,12 @@ object DeckPackage {
             require(it.nextToken() == null)
         }
         val root = JSONObject(text)
-        require(root.get("format") == "deckbridge" && root.get("version") == 1)
+        require(root.get("format") == "deckbridge")
+        if (root.get("version") != 1) throw UnsupportedVersion()
         val name = root.get("name") as? String ?: error("Missing name")
         require(name.isNotBlank() && name.length <= 64)
         val deck = root.getJSONObject("deck")
+        if (deck.get("schemaVersion") != 4) throw UnsupportedVersion()
         if (!deck.has("profileName")) deck.put("profileName", name)
         if (!deck.has("style")) deck.put("style", JSONObject()
             .put("theme", "OBSIDIAN").put("textSize", 14).put("backdrop", "GRID").put("immersive", false))
@@ -61,6 +66,11 @@ object DeckPackage {
             val page = pages.getJSONObject(it)
             if (!page.has("columns")) page.put("columns", 3)
             if (!page.has("rows")) page.put("rows", 3)
+            val columns = page.optInt("columns")
+            val rows = page.optInt("rows")
+            if (columns !in 1..6 || rows !in 1..6 || page.optJSONArray("buttons")?.length() != columns * rows) {
+                throw InvalidGrid()
+            }
         }
         val surface = DeckGridLayoutJson.decodeProfile(deck)
         require(surface.profileName == name && surface.style.textSize in 10..24)
