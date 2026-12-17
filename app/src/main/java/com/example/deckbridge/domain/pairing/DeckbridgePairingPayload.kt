@@ -51,7 +51,7 @@ object DeckbridgePairingPayload {
 
     private fun parseQueryParams(rawQuery: String): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        val utf8 = StandardCharsets.UTF_8
+        val utf8 = StandardCharsets.UTF_8.name()
         for (part in rawQuery.split('&')) {
             if (part.isEmpty()) continue
             val idx = part.indexOf('=')
@@ -109,7 +109,7 @@ object DeckbridgePairingPayload {
 
     /** Minimal QR text for bootstrap (host + port + optional session + optional display name). */
     fun toQrPayload(host: String, port: Int, sessionId: String? = null, hostDisplayName: String? = null): String {
-        val utf8 = StandardCharsets.UTF_8
+        val utf8 = StandardCharsets.UTF_8.name()
         fun enc(s: String): String = URLEncoder.encode(s, utf8).replace("+", "%20")
         val sid = sessionId?.trim()?.takeIf { it.isNotEmpty() }
         val n = hostDisplayName?.trim()?.takeIf { it.isNotEmpty() }

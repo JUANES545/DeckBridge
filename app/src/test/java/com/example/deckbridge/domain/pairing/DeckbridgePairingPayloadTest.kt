@@ -9,6 +9,14 @@ import org.junit.Test
 class DeckbridgePairingPayloadTest {
 
     @Test
+    fun roundTripPreservesEscapedSessionAndUnicodeName() {
+        val qr = DeckbridgePairingPayload.toQrPayload("desktop", 8765, "a+b=c", "Café & PC")
+        val endpoint = requireNotNull(DeckbridgePairingPayload.parse(qr))
+        assertEquals("a+b=c", endpoint.sessionId)
+        assertEquals("Café & PC", endpoint.hostDisplayName)
+    }
+
+    @Test
     fun parse_osMac_selectsMacSlotHint() {
         val raw =
             "deckbridge://pair?h=192.168.1.9&p=8765&os=mac&v=1&sid=ps_test"

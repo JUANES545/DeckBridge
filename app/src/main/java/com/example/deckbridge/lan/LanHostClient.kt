@@ -108,12 +108,6 @@ class LanHostClient {
         }
     }
 
-    /** @param detail human-readable failure (truncated); null on success */
-    suspend fun getHealthResult(): Pair<Boolean, String?> {
-        val r = getHealthDetailed()
-        return Pair(r.httpOk, r.detail)
-    }
-
     suspend fun postAction(jsonBody: String): Result<Unit> = withContext(Dispatchers.IO) {
         val base = baseUrlOrNull() ?: return@withContext Result.failure(IllegalStateException("no host"))
         runCatching {

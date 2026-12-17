@@ -10,7 +10,7 @@ import com.example.deckbridge.logging.DeckBridgeLog
  * Unsupported actions or failures delegate to [loggingFallback].
  *
  * Uses [circuitBreaker] to skip calls when the PC is known to be unreachable,
- * avoiding repeated 15-second timeouts on each button press.
+ * avoiding repeated network timeouts on each button press.
  */
 class LanTransportDispatcher(
     private val client: LanHostClient,
@@ -30,13 +30,12 @@ class LanTransportDispatcher(
             loggingFallback.dispatch(resolved)
             return Result.failure(IllegalStateException("no LAN host"))
         }
-        if (circuitBreaker.isOpen) {
+        if (!circuitBreaker.tryAcquire()) {
             DeckBridgeLog.lan("circuit OPEN — skip POST /action intent=${resolved.intentId}")
             loggingFallback.dispatch(resolved)
             return Result.failure(IllegalStateException("circuit open: PC unreachable"))
         }
-        val preview = if (json.length > 220) json.take(220) + "…" else json
-        DeckBridgeLog.lan("POST /action intent=${resolved.intentId} body=$preview")
+        DeckBridgeLog.lan("POST /action intent=${resolved.intentId}")
         val post = client.postAction(json)
         post.fold(
             onSuccess = {

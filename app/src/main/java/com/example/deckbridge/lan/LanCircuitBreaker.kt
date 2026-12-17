@@ -1,44 +1,36 @@
 package com.example.deckbridge.lan
 
-/**
- * Simple fail-fast circuit breaker for LAN actions.
- *
- * After [failThreshold] consecutive failures the circuit opens: [isOpen] returns true
- * and callers should skip the real network call.  The circuit half-closes automatically
- * after [openWindowMs] so a single probe attempt is allowed through.  A successful probe
- * resets the breaker fully via [recordSuccess].
- *
- * Not thread-safe — all mutations happen on the same coroutine dispatcher in the repository.
- */
+import android.os.SystemClock
+
+/** Shared by action dispatch and health checks for a single host. */
 class LanCircuitBreaker(
     private val failThreshold: Int = 3,
     private val openWindowMs: Long = 30_000L,
+    private val nowMs: () -> Long = SystemClock::elapsedRealtime,
 ) {
     private var consecutiveFailures = 0
     private var openedAtMs = 0L
 
-    /**
-     * True when the breaker is open (consecutive failures ≥ threshold) AND the open window
-     * has not yet expired (i.e. a retry probe should not be attempted yet).
-     */
-    val isOpen: Boolean
-        get() = consecutiveFailures >= failThreshold &&
-            System.currentTimeMillis() - openedAtMs < openWindowMs
+    @Synchronized
+    fun tryAcquire(): Boolean {
+        if (consecutiveFailures < failThreshold) return true
+        val now = nowMs()
+        if (now - openedAtMs < openWindowMs) return false
+        // Reserve the probe before suspending. Cancellation cannot lock out future probes.
+        openedAtMs = now
+        return true
+    }
 
+    @Synchronized
     fun recordSuccess() {
         consecutiveFailures = 0
-        openedAtMs = 0L
     }
 
+    @Synchronized
     fun recordFailure() {
-        consecutiveFailures++
+        if (consecutiveFailures < failThreshold) consecutiveFailures++
         if (consecutiveFailures == failThreshold) {
-            openedAtMs = System.currentTimeMillis()
+            openedAtMs = nowMs()
         }
-    }
-
-    fun reset() {
-        consecutiveFailures = 0
-        openedAtMs = 0L
     }
 }
