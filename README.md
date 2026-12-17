@@ -6,6 +6,9 @@
 
 Turn an Android phone into a shortcut deck for Windows or macOS. Tap a pad to pause music, switch tracks or run a keyboard shortcut. If you use a physical macropad, calibrate its keys and knobs and watch the matching controls light up on your phone.
 
+> [!WARNING]
+> **Upgrading from v2.0.0 or earlier?** DeckBridge v2.0.1 uses a new signing certificate with the same Android package ID. Android cannot install it over the old app, even through the in-app updater. **Save your configuration first**: take screenshots of your pages, shortcuts and calibration settings outside the app. Manually uninstall the old app, then install the new APK. Uninstalling deletes local app data. Expect to recreate your deck and pair your computers again. First-time installs need no extra steps.
+
 **[Download the Android APK](https://github.com/JUANES545/DeckBridge/releases/latest)** · **[Get DeckBridge Agent for your computer](https://github.com/JUANES545/DeckBridgeAgent/releases/latest)**
 
 ## See how it works

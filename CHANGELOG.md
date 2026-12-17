@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [2.0.1] - 2026-12-17
 
+> [!WARNING]
+> **Save your configuration before uninstalling v2.0.0 or earlier.** The signing certificate changed; the package ID remains `com.example.deckbridge`. Android blocks in-place updates from the previous certificate. Record your layouts, shortcuts and calibration settings outside the app, then manually uninstall the old app and install v2.0.1. Uninstalling deletes local app data. Recreate your deck and pair your computers again.
+
 ### Fixed
 
 - Pause LAN actions again after a failed retry and finish updating the connection status when a computer comes back online.
