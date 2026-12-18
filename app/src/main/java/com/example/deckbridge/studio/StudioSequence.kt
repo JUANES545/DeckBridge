@@ -5,6 +5,14 @@ import com.example.deckbridge.domain.deck.DeckStep
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
+internal fun DeckStep.matches(status: StudioStatus?): Boolean = when (condition) {
+    null -> true
+    "muted" -> status?.muted == true
+    "unmuted" -> status?.muted == false
+    "playing", "paused" -> status?.playback == condition
+    else -> false
+}
+
 /** Consent is session-only and never serialized into an imported or shared profile. */
 data class SequenceGrant(
     val host: StudioHost,
@@ -49,9 +57,16 @@ internal suspend fun runDeckSequence(
         }
     }
     verify()
+    var performed = false
     for (step in steps) {
-        delay(step.waitMs.toLong())
-        verify()
-        perform(step)
+        repeat(step.repeat) {
+            delay(step.waitMs.toLong())
+            verify()
+            if (step.matches(connection().status)) {
+                perform(step)
+                performed = true
+            }
+        }
     }
+    check(performed) { "No matching condition" }
 }

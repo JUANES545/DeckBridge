@@ -191,10 +191,16 @@ class DeckBridgeRepositoryImpl(
     private val actionDispatcher: ActionDispatcher
         get() = if (studio.connection.value.route == StudioRoute.STANDARD) hostDeliveryRouter else studio
     private val dashboardVisible = MutableStateFlow(false)
+    private val padJobs = mutableMapOf<String, Job>()
+    private val pressJobs = mutableMapOf<String, Job>()
     private var baseDeck: DeckMultiPageSurface? = null
 
     override fun showStudioDashboard(visible: Boolean) {
         dashboardVisible.value = visible
+        if (!visible) {
+            padJobs.values.toList().forEach { it.cancel() }
+            pressJobs.clear()
+        }
         if (!visible && _appState.value.automaticProfile != null) baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
     }
     private val res = app.resources
@@ -1854,9 +1860,25 @@ class DeckBridgeRepositoryImpl(
         val physicalKeyLabel =
             snapshot.physicalBindingsPreview.firstOrNull { it.macroButtonId == buttonId }?.keyLabel
 
-        val steps = if (source == ButtonTriggerSource.TOUCH) snapshot.studioDeck?.pages?.pages
-            ?.getOrNull(snapshot.activeDeckPageIndex)?.buttons?.find { it.id == buttonId }?.gestures?.get(gesture) else null
-        if (steps == null && gesture != "tap") return
+        val cell = snapshot.studioDeck?.pages?.pages?.getOrNull(snapshot.activeDeckPageIndex)
+            ?.buttons?.find { it.id == buttonId }
+        if (gesture == "cancel") {
+            pressJobs.remove(buttonId)?.cancel()
+            return
+        }
+        if (cell?.folderPageId != null) {
+            val page = requireNotNull(snapshot.studioDeck).pages.pages.indexOfFirst { grid -> grid.buttons.any { it.id == cell.folderPageId } }
+            if (page >= 0 && gesture == "tap") externalScope.launch { setActiveDeckPage(page) }
+            return
+        }
+        val touch = source == ButtonTriggerSource.TOUCH
+        val toggle = touch && gesture == "tap" && cell?.toggle == true
+        val binding = if (toggle && buttonId in snapshot.toggledPads) "alternate" else gesture
+        val steps = if (touch) cell?.gestures?.get(binding) else null
+        val press = if (gesture == "release") pressJobs.remove(buttonId) else null
+        if (gesture == "release" && cell?.gestures?.containsKey("press") == true && press == null) return
+        if (steps == null && (gesture != "tap" || button.intent == DeckButtonIntent.Noop)) return
+        if (steps != null && padJobs[buttonId]?.isActive == true && press == null) return
         val resolved = PlatformActionResolver.resolve(button.intent, snapshot.deliveryPlatform)
 
         DeckBridgeLog.ui(
@@ -1900,12 +1922,16 @@ class DeckBridgeRepositoryImpl(
             return
         }
 
-        externalScope.launch {
+        val job = externalScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            if (press != null) {
+                press.join()
+                if (press.isCancelled) return@launch
+            }
             val result = runCatching {
                 if (steps == null) {
                     actionDispatcher.dispatch(resolved).getOrThrow()
                 } else {
-                    runDeckSequence(steps, button.id, gesture, { studio.connection.value }, {
+                    runDeckSequence(steps, button.id, binding, { studio.connection.value }, {
                         val live = _appState.value
                         live.studioDeck == snapshot.studioDeck && live.deliveryPlatform == snapshot.deliveryPlatform &&
                             live.studioConnection.route == snapshot.studioConnection.route &&
@@ -1922,6 +1948,10 @@ class DeckBridgeRepositoryImpl(
                     }
                 }
             }
+            if (result.exceptionOrNull() is CancellationException) return@launch
+            if (result.isSuccess && toggle && _appState.value.studioDeck == snapshot.studioDeck) {
+                _appState.update { it.copy(toggledPads = if (binding == "alternate") it.toggledPads - buttonId else it.toggledPads + buttonId) }
+            }
             if (result.isFailure) {
                 if (steps != null && result.exceptionOrNull() !is DeliveryFailure &&
                     studio.connection.value.route != StudioRoute.STANDARD
@@ -1930,12 +1960,21 @@ class DeckBridgeRepositoryImpl(
                 }
                 _appState.update { it.copy(lastActionFailed = true) }
                 actionFailedClearJob?.cancel()
-                actionFailedClearJob = launch {
+                actionFailedClearJob = externalScope.launch {
                     delay(2_500)
                     _appState.update { it.copy(lastActionFailed = false) }
                 }
+                if (gesture == "press") throw CancellationException("Press failed")
             }
         }
+        if (steps != null) {
+            padJobs[buttonId] = job
+            if (gesture == "press") pressJobs[buttonId] = job
+            job.invokeOnCompletion {
+                if (padJobs[buttonId] === job) padJobs.remove(buttonId)
+            }
+        }
+        job.start()
     }
 
     private fun scheduleHardwareMirrorClear(untilEpochMs: Long) {
@@ -2226,6 +2265,8 @@ class DeckBridgeRepositoryImpl(
             s.copy(
                 studioDeck = surface,
                 automaticProfile = automatic,
+                toggledPads = if (s.studioDeck?.pages?.pages == surface.pages.pages && s.automaticProfile == automatic)
+                    s.toggledPads else emptySet(),
                 macroButtons = userPages[surface.pages.activePageIndex],
                 physicalBindingsPreview = bindings,
                 deckKnobs = surface.knobs,
@@ -2394,6 +2435,13 @@ class DeckBridgeRepositoryImpl(
             if (index !in surface.pages.pages.indices) return@runCatching  // guard: audio page index
             if (surface.pages.pages.size <= 1) return@runCatching
             val newPages = surface.pages.pages.toMutableList().also { it.removeAt(index) }
+            val removed = surface.pages.pages[index].buttons.map { it.id }.toSet()
+            newPages.replaceAll { page ->
+                page.copy(buttons = page.buttons.map { button ->
+                    if (button.folderPageId in removed) button.copy(folderPageId = null, kind = DeckGridActionKind.NOOP,
+                        intentId = DeckButtonIntent.Noop.intentId, payload = emptyMap()) else button
+                })
+            }
             val newActiveIndex = surface.pages.activePageIndex.coerceAtMost(newPages.size - 1)
             val next = surface.copy(
                 pages = DeckPagesPersisted(pages = newPages, activePageIndex = newActiveIndex)
@@ -2425,6 +2473,7 @@ class DeckBridgeRepositoryImpl(
 
     override suspend fun setActiveDeckPage(index: Int) {
         val snap = _appState.value
+        if (snap.studioDeck?.pages?.activePageIndex == index && snap.activeDeckPageIndex == index) return
         if (snap.automaticProfile != null && snap.studioDeck != null) {
             val surface = snap.studioDeck
             if (index in surface.pages.pages.indices) {

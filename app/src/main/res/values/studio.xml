@@ -1,4 +1,19 @@
 <resources>
+    <string name="studio_active">Active</string>
+    <string name="studio_inactive">Idle</string>
+    <string name="studio_folder">Open folder</string>
+    <string name="studio_folder_hint">Choose a page to open instead of running actions. This replaces the current bindings.</string>
+    <string name="studio_action">Action</string>
+    <string name="studio_always">Always</string>
+    <string name="studio_alternate">Alternate</string>
+    <string name="studio_press">Press</string>
+    <string name="studio_release">Release</string>
+    <string name="studio_edge_hint">Add a tap sequence to enable Alternate. Press and Release replace other gestures. Conditions require live host status.</string>
+    <string name="studio_pack">Replace icon pack (ZIP)</string>
+    <string name="studio_version">Save new version</string>
+    <string name="studio_history">History: %1$s</string>
+    <string name="studio_revision">Preview revision −%1$d</string>
+    <string name="studio_library_layouts">Saved layouts</string>
     <string name="studio_palette">Command palette</string>
     <string name="studio_quick_open">Quick open</string>
     <string name="studio_sidebar">Toggle sidebar</string>

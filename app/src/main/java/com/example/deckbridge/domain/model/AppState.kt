@@ -72,6 +72,7 @@ data class AppState(
     val studioDeck: com.example.deckbridge.domain.deck.DeckMultiPageSurface? = null,
     val studioConnection: com.example.deckbridge.studio.StudioConnection = com.example.deckbridge.studio.StudioConnection(),
     val automaticProfile: String? = null,
+    val toggledPads: Set<String> = emptySet(),
     /**
      * When true a synthetic "Audio Outputs" page is appended as the last entry in [deckPages].
      * Set to false permanently when the user removes it via the page manager.

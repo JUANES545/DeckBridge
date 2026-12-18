@@ -107,9 +107,17 @@ internal fun StudioStyleControls(editor: StudioEditor, deck: DeckMultiPageSurfac
         OutlinedButton(enabled = style.textSize < 24, onClick = touchClick { apply(style.copy(textSize = style.textSize + 1)) }) { Text("A+  ${style.textSize} sp") }
     }
     Text(stringResource(R.string.studio_color, index + 1))
+    var active by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(!active, touchClick { active = false }, label = { Text(stringResource(R.string.studio_inactive)) })
+        FilterChip(active, touchClick { active = true }, label = { Text(stringResource(R.string.studio_active)) })
+    }
+    val current = if (active) grid.buttons[index].activeColor else grid.buttons[index].color
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(null, "#164E63", "#065F46", "#713F12", "#881337", "#4C1D95").forEach { color ->
-            FilterChip(grid.buttons[index].color == color, touchClick { editor.button(index) { it.copy(color = color) } },
+            FilterChip(current == color, touchClick { editor.button(index) {
+                if (active) it.copy(activeColor = color) else it.copy(color = color)
+            } },
                 label = { Text(color ?: "Auto") }, leadingIcon = {
                     Box(Modifier.size(18.dp).background(studioTile(style.theme, color)))
                 })
@@ -120,22 +128,53 @@ internal fun StudioStyleControls(editor: StudioEditor, deck: DeckMultiPageSurfac
 @Composable
 internal fun StudioBindings(
     cell: DeckGridButtonPersisted,
+    pages: DeckPagesPersisted,
     connection: StudioConnection,
     saved: Boolean,
     authorize: (SequenceGrant, Boolean) -> Unit,
     update: (DeckGridButtonPersisted) -> Unit,
 ) {
-    var gesture by remember(cell.id) { mutableStateOf("tap") }
+    var gesture by remember(cell.id) { mutableStateOf(if ("press" in cell.gestures || "release" in cell.gestures) "press" else "tap") }
     var waiting by remember(cell.id) { mutableIntStateOf(0) }
-    var sequence by remember(cell.id) { mutableStateOf("tap" in cell.gestures) }
+    var repetitions by remember(cell.id) { mutableIntStateOf(1) }
+    var condition by remember(cell.id) { mutableStateOf<String?>(null) }
+    var sequence by remember(cell.id) { mutableStateOf(gesture != "tap" || "tap" in cell.gestures) }
+    val conditions = mapOf(null to R.string.studio_always, "muted" to R.string.studio_muted,
+        "unmuted" to R.string.studio_audible, "playing" to R.string.studio_playing, "paused" to R.string.studio_paused)
+    val edge = gesture == "press" || gesture == "release"
     val steps = cell.gestures[gesture].orEmpty()
+    val canAppend = steps.sumOf { it.repeat } + repetitions <= 8 &&
+        steps.sumOf { it.waitMs * it.repeat } + waiting * repetitions <= 15000
     fun replace(list: List<DeckStep>) {
-        val gestures = if (list.isEmpty()) cell.gestures - gesture else cell.gestures + (gesture to list)
-        update(cell.copy(gestures = gestures))
+        val compatible = cell.gestures.filterKeys { (it == "press" || it == "release") == edge }
+        var gestures = if (list.isEmpty()) compatible - gesture else compatible + (gesture to list)
+        if ("tap" !in gestures) gestures = gestures - "alternate"
+        update(cell.copy(gestures = gestures, toggle = "alternate" in gestures))
     }
+    fun append(step: DeckStep) {
+        replace(steps + step.copy(repeat = repetitions, condition = condition))
+    }
+    if (pages.pages.size > 1 || cell.folderPageId != null) {
+        Text(stringResource(R.string.studio_folder_hint))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(cell.folderPageId == null, touchClick { update(cell.copy(folderPageId = null)) },
+                label = { Text(stringResource(R.string.studio_action)) })
+            pages.pages.forEachIndexed { i, page ->
+                if (i != pages.activePageIndex) FilterChip(page.buttons.any { it.id == cell.folderPageId }, touchClick {
+                    update(cell.copy(folderPageId = page.buttons.first().id, gestures = emptyMap(), toggle = false,
+                        kind = DeckGridActionKind.NOOP, intentId = "deck.intent.noop", payload = emptyMap(), subtitle = "",
+                        label = cell.label.ifBlank { page.name ?: "${i + 1}" }))
+                }, label = { Text(page.name ?: stringResource(R.string.deck_page_number, i + 1)) })
+            }
+        }
+    }
+    if (cell.folderPageId != null) return
+    Text(stringResource(R.string.studio_edge_hint), style = MaterialTheme.typography.bodySmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf("tap" to R.string.studio_tap, "double" to R.string.studio_double, "long" to R.string.studio_long).forEach { (key, label) ->
+        listOf("tap" to R.string.studio_tap, "double" to R.string.studio_double, "long" to R.string.studio_long,
+            "alternate" to R.string.studio_alternate, "press" to R.string.studio_press, "release" to R.string.studio_release).forEach { (key, label) ->
             FilterChip(key == gesture, touchClick { gesture = key; sequence = key != "tap" || key in cell.gestures },
+                enabled = key != "alternate" || "tap" in cell.gestures,
                 label = { Text(stringResource(label)) })
         }
         if (gesture == "tap") {
@@ -146,7 +185,6 @@ internal fun StudioBindings(
     if (sequence) {
         val status = connection.status
         val host = connection.selected
-        val canAppend = steps.size < 8 && steps.sumOf { it.waitMs } + waiting <= 15000
         Text(stringResource(R.string.studio_sequence_hint))
         steps.forEachIndexed { i, step ->
             val title = when (step.intentId) {
@@ -155,7 +193,7 @@ internal fun StudioBindings(
                 "studio.volume_set" -> "${stringResource(R.string.studio_volume)}: ${step.volume}%"
                 else -> stringResource(studioActions.first { it.intentId == step.intentId }.labelRes)
             }
-            Text("${i + 1}. ${step.waitMs} ms → $title")
+            Text("${i + 1}. ${step.waitMs} ms → $title ×${step.repeat} · ${stringResource(conditions.getValue(step.condition))}")
         }
         if (steps.any { it.external }) {
             val grant = host?.let { SequenceGrant(it, cell.id, gesture, steps) }
@@ -169,6 +207,16 @@ internal fun StudioBindings(
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            (1..4).forEach { count ->
+                FilterChip(count == repetitions, touchClick { repetitions = count }, label = { Text("×$count") })
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            conditions.forEach { (key, label) ->
+                FilterChip(key == condition, touchClick { condition = key }, label = { Text(stringResource(label)) })
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0, 250, 500, 1000, 2000, 5000).forEach { ms ->
                 FilterChip(waiting == ms, touchClick { waiting = ms }, label = { Text("$ms ms") })
             }
@@ -178,12 +226,12 @@ internal fun StudioBindings(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if ("app_launch" in status.capabilities) status.apps.forEach { (id, name) ->
                     OutlinedButton(enabled = canAppend, onClick = touchClick {
-                        replace(steps + DeckStep("studio.app_launch", waiting, appId = id))
+                        append(DeckStep("studio.app_launch", waiting, appId = id))
                     }) { Text("+ $name") }
                 }
                 if ("obs_hotkey" in status.capabilities) status.obs.forEach { (id, name) ->
                     OutlinedButton(enabled = canAppend, onClick = touchClick {
-                        replace(steps + DeckStep("studio.obs_hotkey", waiting, hotkeyId = id))
+                        append(DeckStep("studio.obs_hotkey", waiting, hotkeyId = id))
                     }) { Text("+ OBS · $name") }
                 }
             }
@@ -191,7 +239,7 @@ internal fun StudioBindings(
                 var volume by remember(cell.id) { mutableFloatStateOf((status.volume ?: 50).toFloat()) }
                 Slider(volume, { volume = it }, valueRange = 0f..100f, steps = 99)
                 OutlinedButton(enabled = canAppend, onClick = touchClick {
-                    replace(steps + DeckStep("studio.volume_set", waiting, volume = volume.toInt()))
+                    append(DeckStep("studio.volume_set", waiting, volume = volume.toInt()))
                 }) { Text("+ ${stringResource(R.string.studio_volume)} ${volume.toInt()}%") }
             }
         }
@@ -200,16 +248,16 @@ internal fun StudioBindings(
         studioActions.forEach { opt ->
             FilterChip(
                 selected = !sequence && cell.intentId == opt.intentId,
-                enabled = !sequence || (steps.size < 8 && steps.sumOf { it.waitMs } + waiting <= 15000),
+                enabled = !sequence || canAppend,
                 onClick = touchClick {
-                    if (sequence) replace(steps + DeckStep(opt.intentId, waiting)) else {
+                    if (sequence) append(DeckStep(opt.intentId, waiting)) else {
                         val kind = when (opt) {
                             in DeckGridEditorCatalog.mediaOptions -> DeckGridActionKind.MEDIA
                             in DeckGridEditorCatalog.keyOptions -> DeckGridActionKind.KEY
                             else -> DeckGridActionKind.COMBO
                         }
                         update(cell.copy(kind = kind, intentId = opt.intentId, payload = emptyMap(), subtitle = "",
-                            gestures = cell.gestures - "tap"))
+                            gestures = cell.gestures.filterKeys { it == "double" || it == "long" }, toggle = false))
                     }
                 },
                 label = { Text(stringResource(opt.labelRes)) },

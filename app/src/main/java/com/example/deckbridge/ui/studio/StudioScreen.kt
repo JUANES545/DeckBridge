@@ -41,6 +41,18 @@ import com.example.deckbridge.data.preferences.deckBridgePreferences
 import com.example.deckbridge.data.preferences.profileLibrary
 import com.example.deckbridge.data.preferences.readPreviousDeck
 import com.example.deckbridge.data.preferences.saveProfile
+import com.example.deckbridge.data.preferences.profileVersions
+import com.example.deckbridge.data.preferences.readIcons
+import com.example.deckbridge.data.preferences.replaceIcons
+import com.example.deckbridge.ui.hardware.HardwareMirrorPanel
+import com.example.deckbridge.ui.hardware.MirrorPanelChrome
+import com.example.deckbridge.ui.hardware.MirrorLayoutDensity
+import com.example.deckbridge.ui.home.mirrorPadSlotsFromButtons
+import com.example.deckbridge.ui.home.DashboardHexBackground
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import com.example.deckbridge.data.repository.DeckBridgeRepository
 import com.example.deckbridge.domain.deck.*
 import com.example.deckbridge.ui.ModalButtonTouches
@@ -72,6 +84,8 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     var discard by remember { mutableStateOf(false) }
     var candidate by remember { mutableStateOf<DeckMultiPageSurface?>(null) }
     var profiles by remember { mutableStateOf(emptyMap<String, String>()) }
+    var history by remember { mutableStateOf(emptyList<String>()) }
+    var icons by remember { mutableStateOf(emptyMap<String, String>()) }
     var tab by remember { mutableIntStateOf(0) }
     var selected by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
@@ -100,7 +114,27 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
         }
     }
     BackHandler { leave() }
-    LaunchedEffect(Unit) { runTask { profiles = withContext(Dispatchers.IO) { store.profileLibrary() } } }
+    LaunchedEffect(Unit) {
+        runTask {
+            profiles = withContext(Dispatchers.IO) { store.profileLibrary() }
+            icons = withContext(Dispatchers.IO) { store.readIcons() }
+        }
+    }
+    LaunchedEffect(deck.profileName, profiles, tab) {
+        if (tab == 2) {
+            history = emptyList()
+            if (deck.profileName in profiles) history = withContext(Dispatchers.IO) { store.profileVersions(deck.profileName) }
+        }
+    }
+    val pack = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            icons = withContext(Dispatchers.IO) {
+                val next = readIconPack(requireNotNull(context.contentResolver.openInputStream(uri))) { StudioImage.normalize(it, 192) }
+                store.replaceIcons(next)
+                next
+            }
+        }
+    }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
             candidate = withContext(Dispatchers.IO) {
@@ -191,7 +225,27 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                         Text(stringResource(R.string.studio_edit))
                     } else StudioButton(R.string.studio_preview) { preview = true }
                 }
-                EditGrid(page, deck.style, index, preview, { selected = it }) { from, to ->
+                if (preview) {
+                    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    val resources = context.resources
+                    val slots = remember(page, state.deliveryPlatform, resources) {
+                        mirrorPadSlotsFromButtons(DeckGridDisplay.applyResolvedShortcuts(
+                            DeckGridMacroMapper.toMacroButtons(page), state.deliveryPlatform, resources,
+                        ))
+                    }
+                    Box(Modifier.fillMaxWidth().height(if (landscape) 360.dp else 620.dp)
+                        .background(studioBase(deck.style.theme))) {
+                        if (deck.style.backdrop == DeckBackdrop.GRID) DashboardHexBackground(Modifier.fillMaxSize())
+                        else StudioBackdrop(deck.style, Modifier.fillMaxSize())
+                        HardwareMirrorPanel(
+                            calibration = null, highlight = null, diagSummary = null,
+                            knobMirrorRotation = state.knobMirrorRotation, deckKnobs = deck.knobs, padSlots = slots,
+                            hostPlatform = state.deliveryPlatform, style = deck.style, grid = page, maxContentWidth = null,
+                            layoutDensity = if (landscape) MirrorLayoutDensity.DashboardLandscape else MirrorLayoutDensity.DashboardPortrait,
+                            chrome = MirrorPanelChrome.Dashboard, showKnobRoleHints = false, status = state.studioConnection.status,
+                        )
+                    }
+                } else EditGrid(page, deck.style, index, preview, { selected = it }) { from, to ->
                     editor.grid { it.swapButtons(from, to) }
                     selected = to
                 }
@@ -201,10 +255,19 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                     OutlinedButton(onClick = touchClick { editor.copy(index); copied = true }) { Text(stringResource(R.string.deck_action_copy)) }
                     OutlinedButton(enabled = copied, onClick = touchClick { editor.paste(index) }) { Text(stringResource(R.string.deck_action_paste)) }
                     OutlinedButton(onClick = touchClick { chooseImage(false) }) { Text(stringResource(R.string.studio_icon)) }
+                    StudioButton(R.string.studio_pack) { pack.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
+                }
+                if (icons.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    icons.forEach { (name, icon) ->
+                        IconButton(onClick = touchClick { editor.button(index) { it.copy(iconToken = icon) } },
+                            modifier = Modifier.semantics { contentDescription = name }) {
+                            StudioIcon(icon, Modifier.size(36.dp))
+                        }
+                    }
                 }
                 OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
                     label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                StudioBindings(cell, state.studioConnection, deck == editor.original, repository.studio::authorize) { changed ->
+                StudioBindings(cell, deck.pages, state.studioConnection, deck == editor.original, repository.studio::authorize) { changed ->
                     editor.button(index) { changed }
                 }
             }
@@ -216,7 +279,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                     label = { Text(stringResource(R.string.studio_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.studio_privacy), style = MaterialTheme.typography.bodyMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StudioButton(R.string.studio_duplicate) {
+                    StudioButton(if (deck.profileName in profiles) R.string.studio_version else R.string.studio_duplicate) {
                         runTask {
                             val bytes = checkedExport()
                             profiles = withContext(Dispatchers.IO) {
@@ -253,6 +316,15 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                         }
                     }
                 }
+                if (history.isNotEmpty()) {
+                    Text(stringResource(R.string.studio_history, deck.profileName))
+                    history.forEachIndexed { i, json ->
+                        OutlinedButton(onClick = touchClick {
+                            runTask { candidate = withContext(Dispatchers.Default) { DeckPackage.decodeForAndroid(json.toByteArray()) } }
+                        }) { Text(stringResource(R.string.studio_revision, i + 1)) }
+                    }
+                }
+                if (profiles.isNotEmpty()) Text(stringResource(R.string.studio_library_layouts))
                 profiles.forEach { (name, json) ->
                     OutlinedButton(onClick = touchClick {
                         runTask { candidate = withContext(Dispatchers.Default) { DeckPackage.decodeForAndroid(json.toByteArray()) } }
@@ -343,6 +415,7 @@ private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: 
                         }
                         Column(
                             Modifier.size(side).zIndex(if (offset == Offset.Zero) 0f else 1f)
+                                .semantics { role = Role.Button; this.selected = index == selected }
                                 .graphicsLayer { translationX = offset.x; translationY = offset.y }
                                 .then(drag).clickable(enabled = !preview, onClick = touchClick { select(index) })
                                 .padding(3.dp).background(studioTile(style.theme, cell.color), RoundedCornerShape(12.dp))

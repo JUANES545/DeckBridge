@@ -23,6 +23,19 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.unit.sp
@@ -124,8 +137,10 @@ fun HardwareMirrorPanel(
     status: StudioStatus? = null,
     style: DeckStyle = DeckStyle(),
     onGesture: ((String, String) -> Unit)? = null,
+    toggled: Set<String> = emptySet(),
 ) {
     val tokens = layoutDensity.toTokens()
+    val useKnobColumnFixedSpacing = tokens.knobColumnInterItemSpacing.value > 0f
     val now = System.currentTimeMillis()
     val activeHighlight = highlight?.takeIf { it.untilEpochMs > now }
     val columns = grid?.columns ?: 3
@@ -148,7 +163,6 @@ fun HardwareMirrorPanel(
             },
         )
 
-    val useKnobColumnFixedSpacing = tokens.knobColumnInterItemSpacing.value > 0f
 
     @Composable
     fun PadGridCells(side: Dp, scroll: Modifier) {
@@ -166,11 +180,13 @@ fun HardwareMirrorPanel(
                         val slot = slots[idx]
                         val cell = grid?.buttons?.getOrNull(idx)
                         val gestures = cell?.gestures.orEmpty()
+                        val folder = cell?.folderPageId != null
+                        val edge = "press" in gestures || "release" in gestures
                         val indicator = when (cell?.intentId) {
                             "deck.intent.media.mute" -> MediaIndicator.sound(status?.muted)
                             "deck.intent.media.play_pause" -> MediaIndicator.playback(status?.playback)
                             else -> null
-                        }.takeIf { "tap" !in gestures && slot.deckButtonId.isNotBlank() }
+                        }.takeIf { !folder && !edge && "tap" !in gestures && slot.deckButtonId.isNotBlank() }
                         val statusLabel = when (cell?.intentId) {
                             "deck.intent.media.vol_up", "deck.intent.media.vol_down" -> status?.volume?.let { "$it%" }
                             else -> indicator?.let { stringResource(it.label) }
@@ -181,11 +197,17 @@ fun HardwareMirrorPanel(
                             tileIndex = idx,
                             style = style,
                             tint = cell?.color,
-                            liveLabel = statusLabel.takeIf { "tap" !in gestures },
+                            activeTint = cell?.activeColor,
+                            latched = if (cell?.toggle == true) cell.id in toggled else null,
+                            folder = folder,
+                            edgeAction = if (edge && onGesture != null && slot.deckButtonId.isNotBlank()) {
+                                { phase -> onGesture(slot.deckButtonId, phase) }
+                            } else null,
+                            liveLabel = statusLabel.takeIf { !folder && !edge && "tap" !in gestures },
                             indicator = indicator,
                             compact = columns >= 4 || rows >= 5 || side < 96.dp,
                             shortLabel = side < (style.textSize * 2 + 48).dp,
-                            empty = cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
+                            empty = !folder && cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
                                 cell.gestures.isEmpty() && cell.label.isBlank(),
                             onDoubleTap = if ("double" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
                                 { onGesture(slot.deckButtonId, "double") }
@@ -706,6 +728,8 @@ private fun KnobVisual(
 
     val dragStepPx = with(LocalDensity.current) { 40.dp.toPx() }
     val rotateStepCallback = rememberUpdatedState(onMirrorDragRotate)
+    val left = stringResource(R.string.knob_edit_section_rotate_left)
+    val right = stringResource(R.string.knob_edit_section_rotate_right)
     val longPressInteraction = remember(index) { MutableInteractionSource() }
 
     Column(
@@ -716,6 +740,14 @@ private fun KnobVisual(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(outer)
+                .semantics {
+                    contentDescription = label
+                    if (volume != null) stateDescription = "$volume%"
+                    if (onMirrorDragRotate != null) customActions = listOf(
+                        CustomAccessibilityAction(left) { onMirrorDragRotate(false); true },
+                        CustomAccessibilityAction(right) { onMirrorDragRotate(true); true },
+                    )
+                }
                 .then(
                     if (onMirrorDragRotate != null) {
                         Modifier.pointerInput(dragStepPx, index) {
@@ -885,6 +917,10 @@ private fun PadKeyTile(
     onDoubleTap: (() -> Unit)? = null,
     style: DeckStyle = DeckStyle(),
     tint: String? = null,
+    activeTint: String? = null,
+    latched: Boolean? = null,
+    folder: Boolean = false,
+    edgeAction: ((String) -> Unit)? = null,
     compact: Boolean = false,
     shortLabel: Boolean = false,
     empty: Boolean = false,
@@ -895,11 +931,17 @@ private fun PadKeyTile(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    var edgePressed by remember(slot.deckButtonId) { mutableStateOf(false) }
+    val edgeCallback by rememberUpdatedState(edgeAction)
+    val doubleLabel = stringResource(R.string.studio_double)
+    val folderLabel = stringResource(R.string.studio_folder)
+    val feedback = touchClick { }
     val delayed = if (onDoubleTap != null) remember(slot.deckButtonId) { ButtonTouch() } else null
     val emptyLabel = stringResource(R.string.studio_empty, tileIndex + 1)
     val hardwareOn = padId != null && activeHighlight?.control == padId
     val deckOn = deckActiveId != null && deckActiveId == slot.deckButtonId && slot.deckButtonId.isNotBlank()
-    val isOn = hardwareOn || deckOn || pressed
+    val isOn = hardwareOn || deckOn || pressed || edgePressed
+    val illuminated = isOn || latched == true
     val scale by animateFloatAsState(
         targetValue = if (isOn) 0.94f else 1f,
         animationSpec = tween(
@@ -932,28 +974,66 @@ private fun PadKeyTile(
     val borderActive = MaterialTheme.colorScheme.primary.copy(alpha = 0.95f)
     val borderIdle = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
 
-    val idleBrush = if (useControlSurfaceStyle) {
+    val idleBrush = remember(useControlSurfaceStyle, tileIndex) { if (useControlSurfaceStyle) {
         controlSurfacePadIdleBrush(tileIndex)
     } else {
         null
-    }
-    val activeBrush = if (useControlSurfaceStyle) {
-        controlSurfacePadActiveBrush(tileIndex)
+    } }
+    val activeBrush = remember(useControlSurfaceStyle, tileIndex, activeTint) { if (useControlSurfaceStyle) {
+        if (activeTint == null) controlSurfacePadActiveBrush(tileIndex)
+        else studioTile(style.theme, activeTint).let { Brush.verticalGradient(listOf(it, lerp(it, Color.Black, .3f))) }
     } else {
         null
-    }
+    } }
 
     Box(
         modifier = modifier
             .scale(scale)
             .then(if (delayed != null) Modifier.deferredTouchTarget(delayed) else Modifier)
             .semantics {
+                if (onDeckTapped != null) role = Role.Button
+                if (latched != null) toggleableState = ToggleableState(latched)
+                if (folder) stateDescription = folderLabel
+                if (onDoubleTap != null) customActions = listOf(CustomAccessibilityAction(doubleLabel) { onDoubleTap(); true })
                 if (liveLabel != null) stateDescription = liveLabel
                 if (empty) contentDescription = emptyLabel
                 else if (compact) contentDescription = listOf(slot.title, slot.shortcutHint).filter { it.isNotBlank() }.joinToString(", ")
             }
             .then(
                 when {
+                    edgeAction != null -> Modifier.semantics {
+                        onClick {
+                            edgeAction("press")
+                            edgeAction("release")
+                            true
+                        }
+                    }.pointerInput(slot.deckButtonId) {
+                        detectTapGestures(onPress = {
+                            // Wait through touch slop arbitration; quick taps still emit an ordered pair.
+                            kotlinx.coroutines.coroutineScope {
+                                var sent = false
+                                val pending = launch {
+                                    delay(android.view.ViewConfiguration.getTapTimeout().toLong())
+                                    edgePressed = true
+                                    edgeCallback?.invoke("press")
+                                    sent = true
+                                }
+                                try {
+                                    if (tryAwaitRelease()) {
+                                        pending.cancel()
+                                        if (!sent) edgeCallback?.invoke("press")
+                                        feedback()
+                                        edgeCallback?.invoke("release")
+                                        sent = false
+                                    }
+                                } finally {
+                                    pending.cancel()
+                                    edgePressed = false
+                                    if (sent) edgeCallback?.invoke("cancel")
+                                }
+                            }
+                        })
+                    }
                     onDeckTapped != null && (onDeckLongPress != null || onDoubleTap != null) -> {
                         Modifier.combinedClickable(
                             interactionSource = interaction,
@@ -985,7 +1065,7 @@ private fun PadKeyTile(
                 .clip(shape)
                 .background(
                     brush = when {
-                        useControlSurfaceStyle && isOn -> checkNotNull(activeBrush)
+                        useControlSurfaceStyle && illuminated -> checkNotNull(activeBrush)
                         useControlSurfaceStyle && (tint != null || style.theme != DeckTheme.OBSIDIAN) -> {
                             val tile = studioTile(style.theme, tint)
                             Brush.verticalGradient(listOf(tile, lerp(tile, Color.Black, .35f)))
@@ -1046,7 +1126,7 @@ private fun PadKeyTile(
                             modifier = Modifier.size(36.dp).background(MediaIndicator.background, CircleShape).padding(4.dp),
                         )
                     } else Text(
-                        text = deckGridSlotGlyph(slot.iconToken),
+                        text = if (folder) "▸" else deckGridSlotGlyph(slot.iconToken),
                         style = glyphStyle,
                         color = if (useControlSurfaceStyle) {
                             Color.White.copy(alpha = 0.92f)
@@ -1056,7 +1136,7 @@ private fun PadKeyTile(
                     )
                 }
                 Text(
-                    text = slot.title.ifBlank { "—" },
+                    text = (if (latched == true) "✓ " else "") + slot.title.ifBlank { if (folder) folderLabel else "—" },
                     style = titleTypo,
                     fontSize = if (useControlSurfaceStyle) style.textSize.sp else titleTypo.fontSize,
                     lineHeight = if (useControlSurfaceStyle) (style.textSize + 2).sp else titleTypo.lineHeight,

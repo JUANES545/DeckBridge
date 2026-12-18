@@ -176,12 +176,16 @@ object DeckGridLayoutJson {
             put(KEY_ENABLED, b.enabled)
             put(KEY_VISIBLE, b.visible)
             put("color", b.color)
+            put("activeColor", b.activeColor)
+            put("folderPageId", b.folderPageId)
+            if (b.toggle) put("toggle", true)
             if (b.gestures.isNotEmpty()) put("gestures", JSONObject().apply {
                 b.gestures.forEach { (gesture, steps) ->
                     put(gesture, JSONArray().apply {
                         steps.forEach {
                             put(JSONObject().put(KEY_INTENT_ID, it.intentId).put("waitMs", it.waitMs)
-                                .put("app_id", it.appId).put("id", it.hotkeyId).put("volume", it.volume))
+                                .put("app_id", it.appId).put("id", it.hotkeyId).put("volume", it.volume)
+                                .put("condition", it.condition).put("repeat", it.repeat.takeIf { count -> count != 1 }))
                         }
                     })
                 }
@@ -235,6 +239,9 @@ object DeckGridLayoutJson {
             enabled = enabled,
             visible = visible,
             color = o.optString("color").ifEmpty { null },
+            activeColor = o.optString("activeColor").ifEmpty { null },
+            folderPageId = o.optString("folderPageId").ifEmpty { null },
+            toggle = o.optBoolean("toggle", false),
             gestures = o.optJSONObject("gestures")?.let { gestures ->
                 gestures.keys().asSequence().associateWith { key ->
                     val steps = gestures.getJSONArray(key)
@@ -242,7 +249,8 @@ object DeckGridLayoutJson {
                         val step = steps.getJSONObject(i)
                         DeckStep(step.getString(KEY_INTENT_ID), step.optInt("waitMs"),
                             appId = step.opt("app_id") as? String, hotkeyId = step.opt("id") as? String,
-                            volume = step.opt("volume") as? Int)
+                            volume = step.opt("volume") as? Int, repeat = step.optInt("repeat", 1),
+                            condition = step.opt("condition") as? String)
                     }
                 }
             }.orEmpty(),

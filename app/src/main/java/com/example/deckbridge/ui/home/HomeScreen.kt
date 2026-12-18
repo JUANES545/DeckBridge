@@ -112,6 +112,8 @@ import com.example.deckbridge.domain.deck.DeckBackdrop
 import com.example.deckbridge.ui.studio.StudioBackdrop
 import com.example.deckbridge.ui.studio.studioBase
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -145,6 +147,16 @@ fun HomeScreen(
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
     val style = state.studioDeck?.style ?: DeckStyle()
+    val profileFade = remember { Animatable(1f) }
+    val profileName = state.automaticProfile ?: state.studioDeck?.profileName
+    var previousProfile by remember { mutableStateOf(profileName) }
+    LaunchedEffect(profileName) {
+        if (previousProfile != null && previousProfile != profileName) {
+            profileFade.snapTo(.72f)
+            profileFade.animateTo(1f, tween(160))
+        }
+        previousProfile = profileName
+    }
     val surface = studioBase(style.theme)
     val view = LocalView.current
     DisposableEffect(style.immersive, view) {
@@ -208,6 +220,7 @@ fun HomeScreen(
         Box(
             Modifier
                 .padding(innerPadding)
+                .graphicsLayer { alpha = profileFade.value }
                 .fillMaxSize(),
         ) {
             if (style.backdrop == DeckBackdrop.GRID) DashboardHexBackground(Modifier.fillMaxSize())
@@ -290,6 +303,7 @@ fun HomeScreen(
                                     style = style,
                                     status = state.studioConnection.status,
                                     onGesture = onGesture,
+                                    toggled = state.toggledPads,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.deliveryPlatform,
                                     modifier = Modifier
@@ -419,6 +433,7 @@ fun HomeScreen(
                                     style = style,
                                     status = state.studioConnection.status,
                                     onGesture = onGesture,
+                                    toggled = state.toggledPads,
                                     deckKnobs = state.deckKnobs,
                                     hostPlatform = state.deliveryPlatform,
                                     modifier = Modifier.fillMaxWidth(),
@@ -961,7 +976,7 @@ private fun NoConnectionBanner(
     }
 }
 
-private fun mirrorPadSlotsFromButtons(buttons: List<com.example.deckbridge.domain.model.MacroButton>) =
+internal fun mirrorPadSlotsFromButtons(buttons: List<com.example.deckbridge.domain.model.MacroButton>) =
     buttons
         .sortedBy { it.sortIndex }
         .map { btn ->

@@ -19,6 +19,9 @@ data class DeckGridButtonPersisted(
     val visible: Boolean = true,
     val color: String? = null,
     val gestures: Map<String, List<DeckStep>> = emptyMap(),
+    val activeColor: String? = null,
+    val folderPageId: String? = null,
+    val toggle: Boolean = false,
 )
 
 data class DeckStep(
@@ -27,6 +30,8 @@ data class DeckStep(
     val appId: String? = null,
     val hotkeyId: String? = null,
     val volume: Int? = null,
+    val repeat: Int = 1,
+    val condition: String? = null,
 ) {
     val external get() = intentId.startsWith("studio.")
 }

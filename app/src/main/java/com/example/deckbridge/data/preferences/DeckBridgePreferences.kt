@@ -284,6 +284,24 @@ suspend fun DataStore<Preferences>.readDeckPagesLayoutJson(): String? {
 
 private val previousDeck = stringPreferencesKey("deck_before_restore")
 private val profiles = stringPreferencesKey("studio_profiles")
+private val versions = stringPreferencesKey("studio_versions")
+private val iconPack = stringPreferencesKey("studio_icon_pack")
+
+private fun String?.stringMap(): Map<String, String> {
+    val obj = org.json.JSONObject(this ?: "{}")
+    return obj.keys().asSequence().associateWith { obj.getString(it) }
+}
+
+suspend fun DataStore<Preferences>.readIcons() = data.first()[iconPack].stringMap()
+
+suspend fun DataStore<Preferences>.replaceIcons(icons: Map<String, String>) {
+    edit { it[iconPack] = org.json.JSONObject(icons).toString() }
+}
+
+suspend fun DataStore<Preferences>.profileVersions(name: String): List<String> {
+    val array = org.json.JSONObject(data.first()[versions] ?: "{}").optJSONArray(name) ?: return emptyList()
+    return List(array.length()) { array.getString(it) }
+}
 
 suspend fun DataStore<Preferences>.writeDeckPagesLayoutJson(
     json: String,
@@ -300,8 +318,7 @@ suspend fun DataStore<Preferences>.writeDeckPagesLayoutJson(
 suspend fun DataStore<Preferences>.readPreviousDeck(): String? = data.first()[previousDeck]
 
 suspend fun DataStore<Preferences>.profileLibrary(): Map<String, String> {
-    val library = org.json.JSONObject(data.first()[profiles] ?: "{}")
-    return library.keys().asSequence().associateWith { library.getString(it) }
+    return data.first()[profiles].stringMap()
 }
 
 suspend fun DataStore<Preferences>.saveProfile(name: String, json: String?) {
@@ -309,7 +326,16 @@ suspend fun DataStore<Preferences>.saveProfile(name: String, json: String?) {
     edit {
         val library = org.json.JSONObject(it[profiles] ?: "{}")
         if (json == null) library.remove(name) else {
-            require(!library.has(name)) { "Profile already exists" }
+            if (library.has(name) && library.getString(name) != json) {
+                val history = org.json.JSONObject(it[versions] ?: "{}")
+                val old = history.optJSONArray(name)
+                val next = org.json.JSONArray().put(library.getString(name))
+                repeat(minOf(4, old?.length() ?: 0)) { index -> next.put(requireNotNull(old).getString(index)) }
+                history.put(name, next)
+                val serialized = history.toString()
+                if (serialized.toByteArray().size > 8 * 1024 * 1024) throw com.example.deckbridge.data.deck.DeckPackage.Oversized()
+                it[versions] = serialized
+            }
             library.put(name, json)
         }
         val encoded = library.toString()

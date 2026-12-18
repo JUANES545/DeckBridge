@@ -71,6 +71,21 @@ object DeckPackage {
             if (columns !in 1..6 || rows !in 1..6 || page.optJSONArray("buttons")?.length() != columns * rows) {
                 throw InvalidGrid()
             }
+            val cells = page.getJSONArray("buttons")
+            repeat(cells.length()) { i ->
+                val cell = cells.getJSONObject(i)
+                if (cell.opt("toggle") == false) cell.remove("toggle")
+                cell.optJSONObject("gestures")?.let { gestures ->
+                    gestures.keys().forEach { key ->
+                        val steps = gestures.getJSONArray(key)
+                        require(steps.length() in 1..8)
+                        repeat(steps.length()) { n ->
+                            val step = steps.getJSONObject(n)
+                            if (step.opt("repeat") == 1) step.remove("repeat")
+                        }
+                    }
+                }
+            }
         }
         val surface = DeckGridLayoutJson.decodeProfile(deck)
         require(surface.profileName == name && surface.style.textSize in 10..24)
@@ -83,6 +98,15 @@ object DeckPackage {
                 require(id.matches(button.id) && !button.id.startsWith("audio_") && ids.add(button.id))
                 require(button.label.length <= 100 && button.subtitle.length <= 200)
                 require(button.color == null || color.matches(button.color))
+                require(button.activeColor == null || color.matches(button.activeColor))
+                button.folderPageId?.let { anchor ->
+                    require(button.gestures.isEmpty() && !button.toggle && surface.pages.pages.any { other ->
+                        other !== grid && other.buttons.any { it.id == anchor }
+                    })
+                }
+                val keys = button.gestures.keys
+                require(button.toggle == ("alternate" in keys) && (!button.toggle || "tap" in keys))
+                if ("press" in keys || "release" in keys) require(keys.all { it == "press" || it == "release" })
                 button.iconToken?.let {
                     if (!id.matches(it)) StudioImage.validate(it, 256)
                 }
@@ -90,7 +114,7 @@ object DeckPackage {
                 val checked = if (button.kind == DeckGridActionKind.NOOP) button.copy(label = "_") else button
                 require(DeckGridEditValidator.validate(checked) == null)
                 button.gestures.forEach { (gesture, steps) ->
-                    require(gesture in setOf("tap", "double", "long"))
+                    require(gesture in setOf("tap", "double", "long", "alternate", "press", "release"))
                     validateSteps(steps)
                 }
             }
@@ -131,8 +155,10 @@ object DeckPackage {
     }
 
     fun validateSteps(steps: List<DeckStep>) {
-        require(steps.size in 1..8 && steps.all { it.waitMs in 0..5000 } && steps.sumOf { it.waitMs } <= 15000)
+        require(steps.size in 1..8 && steps.all { it.waitMs in 0..5000 && it.repeat in 1..4 })
+        require(steps.sumOf { it.repeat } <= 8 && steps.sumOf { it.waitMs * it.repeat } <= 15000)
         steps.forEach { step ->
+            require(step.condition == null || step.condition in setOf("muted", "unmuted", "playing", "paused"))
             require(listOfNotNull(step.appId, step.hotkeyId, step.volume).size == if (step.external) 1 else 0)
             when (step.intentId) {
                 "studio.app_launch" -> require(id.matches(step.appId.orEmpty()))

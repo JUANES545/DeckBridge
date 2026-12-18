@@ -1,4 +1,19 @@
 <resources>
+    <string name="studio_active">Activo</string>
+    <string name="studio_inactive">En reposo</string>
+    <string name="studio_folder">Abrir carpeta</string>
+    <string name="studio_folder_hint">Elige la página que se abrirá en lugar de ejecutar acciones. Esto sustituye las asignaciones actuales.</string>
+    <string name="studio_action">Acción</string>
+    <string name="studio_always">Siempre</string>
+    <string name="studio_alternate">Alternar</string>
+    <string name="studio_press">Al pulsar</string>
+    <string name="studio_release">Al soltar</string>
+    <string name="studio_edge_hint">Añade una secuencia de toque para alternar. Pulsar y soltar sustituyen los demás gestos. Las condiciones requieren datos del equipo.</string>
+    <string name="studio_pack">Sustituir iconos (ZIP)</string>
+    <string name="studio_version">Guardar nueva versión</string>
+    <string name="studio_history">Historial: %1$s</string>
+    <string name="studio_revision">Ver versión −%1$d</string>
+    <string name="studio_library_layouts">Diseños guardados</string>
     <string name="studio_palette">Paleta de comandos</string>
     <string name="studio_quick_open">Apertura rápida</string>
     <string name="studio_sidebar">Barra lateral</string>
