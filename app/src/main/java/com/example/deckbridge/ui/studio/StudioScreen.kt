@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -49,7 +51,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
-import kotlin.math.roundToInt
+import com.example.deckbridge.ui.hardware.padDropIndex
+import com.example.deckbridge.ui.hardware.squarePadSide
 
 @Composable
 internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) {
@@ -311,37 +314,45 @@ internal fun StudioButton(label: Int, action: () -> Unit) {
 @Composable
 private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: Int, preview: Boolean,
     select: (Int) -> Unit, drop: (Int, Int) -> Unit) {
-    Box(Modifier.fillMaxWidth().background(studioBase(style.theme))) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(studioBase(style.theme)), contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        // The 3 dp inset on every side is part of the draggable cell's stride.
+        val stride = with(density) {
+            squarePadSide(constraints.maxWidth, constraints.maxHeight, page.columns, page.rows, 0,
+                maxOf(54.dp.roundToPx(), 40.dp.roundToPx() + (style.textSize + 2).sp.roundToPx()), 120.dp.roundToPx())
+        }
+        val side = with(density) { stride.toDp() }
+        val scroll = if (stride * page.columns > constraints.maxWidth) Modifier.horizontalScroll(rememberScrollState()) else Modifier
         StudioBackdrop(style, Modifier.matchParentSize())
-        Column {
+        Column(scroll) {
             repeat(page.rows) { row ->
                 Row {
                     repeat(page.columns) { column ->
                         val index = row * page.columns + column
                         val cell = page.buttons[index]
-                        var offset by remember(cell.id) { mutableStateOf(Offset.Zero) }
-                        val drag = if (preview) Modifier else Modifier.pointerInput(page, index) {
+                        var offset by remember(cell.id, stride, preview) { mutableStateOf(Offset.Zero) }
+                        val drag = if (preview) Modifier else Modifier.pointerInput(page, index, stride) {
                             detectDragGesturesAfterLongPress(
                                 onDragCancel = { offset = Offset.Zero },
                                 onDragEnd = {
-                                    val x = column + (offset.x / size.width).roundToInt()
-                                    val y = row + (offset.y / size.height).roundToInt()
+                                    val target = padDropIndex(index, page.columns, page.rows, stride, offset.x, offset.y)
                                     offset = Offset.Zero
-                                    if (x in 0 until page.columns && y in 0 until page.rows) drop(index, y * page.columns + x)
+                                    if (target != null && target != index) drop(index, target)
                                 },
                             ) { change, delta -> change.consume(); offset += delta }
                         }
                         Column(
-                            Modifier.weight(1f).height(96.dp).zIndex(if (offset == Offset.Zero) 0f else 1f)
+                            Modifier.size(side).zIndex(if (offset == Offset.Zero) 0f else 1f)
                                 .graphicsLayer { translationX = offset.x; translationY = offset.y }
                                 .then(drag).clickable(enabled = !preview, onClick = touchClick { select(index) })
                                 .padding(3.dp).background(studioTile(style.theme, cell.color), RoundedCornerShape(12.dp))
                                 .border(2.dp, if (!preview && index == selected) Color.Cyan else Color.Transparent, RoundedCornerShape(12.dp)),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
-                            StudioIcon(DeckGridMacroMapper.iconFor(cell.intentId, cell.iconToken), Modifier.size(32.dp))
+                            StudioIcon(DeckGridMacroMapper.iconFor(cell.intentId, cell.iconToken), Modifier.size(minOf(side / 3, 32.dp)))
                             Text(cell.label.ifBlank { "${index + 1}" }, color = Color.White, fontSize = style.textSize.sp,
-                                textAlign = TextAlign.Center, maxLines = 2)
+                                lineHeight = (style.textSize + 2).sp, textAlign = TextAlign.Center,
+                                maxLines = if (side < 76.dp) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                 }

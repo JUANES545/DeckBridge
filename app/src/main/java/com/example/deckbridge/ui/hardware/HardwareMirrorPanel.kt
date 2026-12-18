@@ -10,6 +10,7 @@ import com.example.deckbridge.ui.deferredClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -85,7 +86,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.deckbridge.R
 import com.example.deckbridge.ui.deck.deckGridSlotGlyph
-import kotlin.math.min
 import com.example.deckbridge.domain.PlatformActionResolver
 import com.example.deckbridge.domain.hardware.HardwareCalibrationConfig
 import com.example.deckbridge.domain.hardware.HardwareControlId
@@ -97,62 +97,6 @@ import com.example.deckbridge.domain.hardware.HardwareDiagSummary
 import com.example.deckbridge.domain.hardware.HardwareHighlightKind
 import com.example.deckbridge.domain.hardware.HardwareMirrorHighlight
 import com.example.deckbridge.domain.hardware.KnobMirrorRotationAccum
-
-/**
- * Dashboard 3×3 pad cell side length: does **not** grow with extra horizontal space in landscape.
- *
- * 1. [deviceShortestSide] is `min(screenWidthDp, screenHeightDp)` (invariant when the device rotates).
- * 2. Subtract mirror padding, an estimate of home gutters, the knob column, and inter-column gaps
- *    to get a **canonical** cell size that matches portrait and landscape.
- * 3. [mirrorBoxMaxWidth]/[mirrorBoxMaxHeight] clamp that value so the grid never overflows the
- *    actual mirror [BoxWithConstraints] (multi-window, tablets, etc.).
- */
-private fun dashboardPadCellSideDp(
-    mirrorBoxMaxWidth: Dp,
-    mirrorBoxMaxHeight: Dp,
-    deviceShortestSide: Dp,
-    tokens: MirrorLayoutTokens,
-): Dp {
-    val gap = tokens.padCellGap
-    val knobPad = tokens.knobPadRowGap
-    val knobTrack = tokens.dashboardKnobTrackWidth()
-    val mirrorPadHorizontal = tokens.paddingHorizontal * 2
-    /** Outer home padding (portrait / landscape): conservative but tighter than before. */
-    val homeGutterHorizontal = 12.dp
-
-    val fromDeviceShortSide =
-        (deviceShortestSide - homeGutterHorizontal - mirrorPadHorizontal - knobTrack - knobPad - gap * 2) / 3f
-
-    val fromMirrorBox = minOf(
-        (mirrorBoxMaxWidth - knobTrack - knobPad - gap * 2) / 3f,
-        (mirrorBoxMaxHeight - gap * 2) / 3f,
-    )
-
-    return minOf(fromDeviceShortSide, fromMirrorBox).coerceIn(38.dp, 132.dp)
-}
-
-/**
- * Landscape dashboard: size each tile from **available mirror height** (3 rows + 2 gaps) so the
- * grid uses the full vertical canvas; if that row would not fit in [mirrorBoxMaxWidth], fall back
- * to the width-limited cell. Keeps knobs + grid as one horizontally centered group.
- */
-private fun dashboardPadCellSideLandscapeFillHeightDp(
-    mirrorBoxMaxWidth: Dp,
-    mirrorBoxMaxHeight: Dp,
-    tokens: MirrorLayoutTokens,
-): Dp {
-    val gap = tokens.padCellGap
-    val knobPad = tokens.knobPadRowGap
-    val knobTrack = tokens.dashboardKnobTrackWidth()
-    val cellFromHeight = (mirrorBoxMaxHeight - gap * 2) / 3f
-    val rowWidthIfFullHeight = knobTrack + knobPad + cellFromHeight * 3f + gap * 2
-    val cell = if (rowWidthIfFullHeight <= mirrorBoxMaxWidth) {
-        cellFromHeight
-    } else {
-        (mirrorBoxMaxWidth - knobTrack - knobPad - gap * 2) / 3f
-    }
-    return cell.coerceIn(38.dp, 180.dp)
-}
 
 @Composable
 fun HardwareMirrorPanel(
@@ -207,13 +151,9 @@ fun HardwareMirrorPanel(
     val useKnobColumnFixedSpacing = tokens.knobColumnInterItemSpacing.value > 0f
 
     @Composable
-    fun PadGridCells(
-        padCellModifier: (Int, Int) -> Modifier,
-    ) {
-        // Dashboard: intrinsic width only so perillas+grid stay centered (fillMaxWidth would stretch
-        // rows and pin tiles to the start). Standard layout uses its own weighted rows.
+    fun PadGridCells(side: Dp, scroll: Modifier) {
         Column(
-            modifier = Modifier.wrapContentWidth(),
+            modifier = scroll,
             verticalArrangement = Arrangement.spacedBy(tokens.padCellGap),
         ) {
             for (r in 0 until rows) {
@@ -243,7 +183,8 @@ fun HardwareMirrorPanel(
                             tint = cell?.color,
                             liveLabel = statusLabel.takeIf { "tap" !in gestures },
                             indicator = indicator,
-                            compact = columns >= 4 || rows >= 5,
+                            compact = columns >= 4 || rows >= 5 || side < 96.dp,
+                            shortLabel = side < (style.textSize * 2 + 48).dp,
                             empty = cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
                                 cell.gestures.isEmpty() && cell.label.isBlank(),
                             onDoubleTap = if ("double" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
@@ -268,11 +209,34 @@ fun HardwareMirrorPanel(
                                 }
                             },
                             tokens = tokens,
-                            modifier = padCellModifier(r, c),
+                            modifier = Modifier.size(side),
                         )
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    fun SquareGrid(modifier: Modifier = Modifier) {
+        BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+            val density = LocalDensity.current
+            val gap = with(density) { tokens.padCellGap.roundToPx() }
+            val side = with(density) {
+                squarePadSide(
+                    constraints.maxWidth, constraints.maxHeight, columns, rows, gap,
+                    maxOf(48.dp.roundToPx(), (style.textSize + 2).sp.roundToPx() + 36.dp.roundToPx()),
+                    180.dp.roundToPx(),
+                )
+            }
+            val scroll = Modifier
+                .then(if (side * columns + gap * (columns - 1) > constraints.maxWidth) {
+                    Modifier.horizontalScroll(rememberScrollState())
+                } else Modifier)
+                .then(if (side * rows + gap * (rows - 1) > constraints.maxHeight) {
+                    Modifier.verticalScroll(rememberScrollState())
+                } else Modifier)
+            PadGridCells(with(density) { side.toDp() }, scroll)
         }
     }
 
@@ -318,7 +282,7 @@ fun HardwareMirrorPanel(
             val configuration = LocalConfiguration.current
             val knobTrackWidth = tokens.dashboardKnobTrackWidth()
             val landscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            BoxWithConstraints(
+            Box(
                 modifier
                     .fillMaxWidth()
                     .fillMaxHeight(),
@@ -332,18 +296,10 @@ fun HardwareMirrorPanel(
                             }
                         }
                         Spacer(Modifier.height(tokens.knobPadRowGap))
-                        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            val cellWidth = (maxWidth - tokens.padCellGap * (columns - 1)) / columns
-                            val cellHeight = (maxHeight - tokens.padCellGap * (rows - 1)) / rows
-                            Box(Modifier.verticalScroll(rememberScrollState())) {
-                                PadGridCells { _, _ -> Modifier.size(cellWidth, cellHeight.coerceIn(64.dp, 172.dp)) }
-                            }
-                        }
+                        SquareGrid(Modifier.weight(1f).fillMaxWidth())
                     }
-                    return@BoxWithConstraints
+                    return@Box
                 }
-                val width = ((maxWidth - knobTrackWidth - tokens.knobPadRowGap - tokens.padCellGap * (columns - 1)) / columns).coerceAtLeast(1.dp)
-                val height = ((maxHeight - tokens.padCellGap * (rows - 1)) / rows).coerceAtLeast(1.dp)
                 Row(
                     modifier = Modifier
                         .align(Alignment.Center)
@@ -355,11 +311,7 @@ fun HardwareMirrorPanel(
                         modifier = Modifier.width(knobTrackWidth),
                         verticalArrangement = Arrangement.spacedBy(tokens.knobColumnInterItemSpacing),
                     )
-                    Box(Modifier.verticalScroll(rememberScrollState())) {
-                        PadGridCells { _, _ ->
-                            Modifier.size(width.coerceAtMost(if (landscape) 236.dp else 180.dp), height.coerceIn(56.dp, 172.dp))
-                        }
-                    }
+                    SquareGrid()
                 }
             }
         } else {
@@ -934,6 +886,7 @@ private fun PadKeyTile(
     style: DeckStyle = DeckStyle(),
     tint: String? = null,
     compact: Boolean = false,
+    shortLabel: Boolean = false,
     empty: Boolean = false,
     liveLabel: String? = null,
     indicator: MediaIndicator? = null,
@@ -1108,7 +1061,7 @@ private fun PadKeyTile(
                     fontSize = if (useControlSurfaceStyle) style.textSize.sp else titleTypo.fontSize,
                     lineHeight = if (useControlSurfaceStyle) (style.textSize + 2).sp else titleTypo.lineHeight,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = if (useControlSurfaceStyle) 2 else 1,
+                    maxLines = if (useControlSurfaceStyle && !shortLabel) 2 else 1,
                     overflow = TextOverflow.Ellipsis,
                     color = if (useControlSurfaceStyle) {
                         Color.White.copy(alpha = 0.96f)

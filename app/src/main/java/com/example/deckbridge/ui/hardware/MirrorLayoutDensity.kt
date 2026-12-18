@@ -61,7 +61,7 @@ internal data class MirrorLayoutTokens(
     val knobColumnInterItemSpacing: Dp,
 )
 
-/** Widest knob column budget for dashboard layout + [dashboardPadCellSideDp] (must stay in sync). */
+/** Width reserved before measuring the square pad grid. */
 internal fun MirrorLayoutTokens.dashboardKnobTrackWidth(): Dp =
     maxOf(knobPrimaryOuter, knobOuterBox) + 22.dp
 
