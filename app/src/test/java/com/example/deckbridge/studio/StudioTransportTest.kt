@@ -2,6 +2,12 @@ package com.example.deckbridge.studio
 
 import com.example.deckbridge.domain.pairing.DeckbridgePairingPayload
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import com.example.deckbridge.lan.LanHostClient
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -39,6 +45,51 @@ class StudioTransportTest {
         assertEquals(StudioRoute.LOCKED, storedRoute(vault))
         vault.put("selected", "standard")
         assertEquals(StudioRoute.STANDARD, storedRoute(vault))
+    }
+
+    @Test fun onlyExplicitReturnToStandardProbesTheSavedHostOnce() = runBlocking {
+        MockWebServer().use { server ->
+            val client = LanHostClient().apply {
+                updateEndpoint("127.0.0.1", server.port)
+                setPairToken("saved-link")
+            }
+            val vault = object : HostVault {
+                var stored = JSONObject().put(fp, JSONObject().put("address", host.address).put("port", host.port)
+                    .put("fp", fp).put("token", "studio-test"))
+                    .put("selected", fp)
+                override fun read() = stored
+                override fun write(data: JSONObject) { stored = data }
+            }
+            repeat(2) { server.enqueue(MockResponse().setBody("""{"ok":true,"pairing":{"pair_token_valid":true}}""")) }
+            val probes = mutableListOf<Job>()
+            val hosts = StudioHosts(vault, this@runBlocking) {
+                assertEquals(StudioRoute.STANDARD, storedRoute(vault.stored))
+                probes += launch { assertEquals(true, client.getHealthDetailed().pairTokenValid) }
+            }
+            withTimeout(3000) { hosts.connection.first { it.route == StudioRoute.SECURE } }
+            assertTrue(probes.isEmpty())
+            hosts.select(null)
+            assertEquals(1, probes.size)
+            probes.joinAll()
+            hosts.select(host)
+            hosts.forget(host)
+            assertEquals(StudioRoute.LOCKED, hosts.connection.value.route)
+            assertEquals(1, probes.size)
+            hosts.select(null)
+            hosts.select(null)
+            assertEquals(2, probes.size)
+            probes.joinAll()
+            val restarted = StudioHosts(vault, this@runBlocking) { fail("Startup must not trigger an explicit return") }
+            withTimeout(3000) { restarted.connection.first { it.route == StudioRoute.STANDARD } }
+            assertEquals(2, server.requestCount)
+            repeat(2) {
+                val request = server.takeRequest()
+                assertEquals("GET", request.method)
+                assertEquals("/health", request.path)
+                assertEquals("saved-link", request.getHeader(LanHostClient.HEADER_PAIR_TOKEN))
+                assertNull(request.getHeader("Authorization"))
+            }
+        }
     }
 
     @Test fun studioInvitesCannotFallBackToLegacyHttp() {

@@ -67,7 +67,12 @@ data class StudioConnection(
     val grants: Set<SequenceGrant> = emptySet(),
 )
 
-private class StudioVault(context: Context) {
+internal interface HostVault {
+    fun read(): JSONObject
+    fun write(data: JSONObject)
+}
+
+private class StudioVault(context: Context) : HostVault {
     private val file = AtomicFile(File(context.noBackupFilesDir, "studio-hosts.bin"))
     private val alias = "DeckBridge.Studio.v1"
 
@@ -83,7 +88,7 @@ private class StudioVault(context: Context) {
         }
     }
 
-    fun read(): JSONObject {
+    override fun read(): JSONObject {
         val bytes = try { file.readFully() } catch (e: FileNotFoundException) {
             if (file.baseFile.exists()) throw e
             return JSONObject()
@@ -94,7 +99,7 @@ private class StudioVault(context: Context) {
         return JSONObject(String(cipher.doFinal(bytes, 12, bytes.size - 12), Charsets.UTF_8))
     }
 
-    fun write(data: JSONObject) {
+    override fun write(data: JSONObject) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key(true))
         val bytes = cipher.iv + cipher.doFinal(data.toString().toByteArray())
@@ -110,8 +115,13 @@ private class StudioVault(context: Context) {
 }
 
 /** A selected Studio target never falls through to an unencrypted transport. */
-class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionDispatcher {
-    private val vault = StudioVault(context)
+class StudioHosts internal constructor(
+    private val vault: HostVault,
+    private val scope: CoroutineScope,
+    private val onStandardSelected: () -> Unit,
+) : ActionDispatcher {
+    constructor(context: Context, scope: CoroutineScope, onStandardSelected: () -> Unit) :
+        this(StudioVault(context), scope, onStandardSelected)
     private val lock = Mutex()
     private val mutable = MutableStateFlow(StudioConnection())
     val connection = mutable.asStateFlow()
@@ -192,10 +202,13 @@ class StudioHosts(context: Context, private val scope: CoroutineScope) : ActionD
     suspend fun select(host: StudioHost?) = lock.withLock {
         loaded.await()
         if (host != null) require(host in mutable.value.hosts)
+        if (host == null && mutable.value.route == StudioRoute.STANDARD) return@withLock
         val next = JSONObject(db.toString()).put("selected", host?.fingerprint ?: "standard")
         withContext(NonCancellable) {
             save(next)
             activate(host, storedRoute(next))
+            // Startup also calls activate(), but already has its own LAN bootstrap.
+            if (host == null) onStandardSelected()
         }
     }
 

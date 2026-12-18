@@ -187,7 +187,7 @@ class DeckBridgeRepositoryImpl(
 ) : DeckBridgeRepository {
 
     private val app = appContext.applicationContext
-    override val studio = StudioHosts(app, externalScope)
+    override val studio = StudioHosts(app, externalScope, ::probeSavedStandardHost)
     private val actionDispatcher: ActionDispatcher
         get() = if (studio.connection.value.route == StudioRoute.STANDARD) hostDeliveryRouter else studio
     private val dashboardVisible = MutableStateFlow(false)
@@ -1750,6 +1750,14 @@ class DeckBridgeRepositoryImpl(
     }
 
     override fun testLanHealth() = testLanHealthForPlatform(lanPlatformForEndpoints())
+
+    private fun probeSavedStandardHost() {
+        lanForegroundDiscoveryJob?.cancel()
+        val slot = _appState.value.activeSlot
+        if (slot.channel == HostDeliveryChannel.LAN && slot.host.isNotBlank()) {
+            testLanHealthForPlatform(lanPlatformForEndpoints())
+        }
+    }
 
     override fun testLanHealthForPlatform(platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
