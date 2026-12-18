@@ -293,7 +293,11 @@
     <string name="update_current">DeckBridge está actualizado</string>
     <string name="update_retry">Reintentar</string>
     <string name="update_download_failed">Descarga fallida o cancelada</string>
-    <string name="update_query_failed">No se pudo consultar la descarga</string>
+    <string name="update_network">No se pudo conectar con GitHub</string>
+    <string name="update_stalled">Descarga interrumpida por falta de progreso</string>
+    <string name="update_cancelled">Descarga cancelada</string>
+    <string name="update_integrity">El APK no coincide con la versión publicada</string>
+    <string name="update_cancel">Cancelar</string>
     <string name="update_settings_failed">No se pudieron abrir los ajustes</string>
     <string name="update_install_failed">No se pudo abrir el instalador</string>
     <string name="update_button">Actualizar</string>

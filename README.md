@@ -44,6 +44,8 @@ Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awak
 
 Open **Settings → Updates → Check for updates** to check GitHub again, including a version you dismissed. If Android asks for permission to install apps from this source, grant it and return to DeckBridge. Tap **Update** to download, then **Install** to open the Android installer. Returning from Settings never starts a download or installation by itself.
 
+DeckBridge downloads the APK over HTTPS to its private cache and checks the size and SHA-256 digest against the GitHub release before offering **Install**. Use **Cancel** to stop a transfer or **Retry** after a network error. No storage permission is needed.
+
 ## Studio 3.0
 
 Use **DeckBridge Agent 2.0.0** for Studio protocol v1. OBS, the app mixer and profile sync appear only when the agent reports support. Android 3.0 uses the same signing key as v2.0.1.

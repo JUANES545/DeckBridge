@@ -303,7 +303,11 @@
     <string name="update_current">DeckBridge is up to date</string>
     <string name="update_retry">Retry</string>
     <string name="update_download_failed">Download failed or was cancelled</string>
-    <string name="update_query_failed">Cannot check the download</string>
+    <string name="update_network">Could not connect to GitHub</string>
+    <string name="update_stalled">Download stopped: no progress</string>
+    <string name="update_cancelled">Download cancelled</string>
+    <string name="update_integrity">APK does not match the release</string>
+    <string name="update_cancel">Cancel</string>
     <string name="update_settings_failed">Cannot open Android settings</string>
     <string name="update_install_failed">Cannot open the installer</string>
     <string name="update_button">Update</string>

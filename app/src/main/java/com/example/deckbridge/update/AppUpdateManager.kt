@@ -7,20 +7,26 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.MainThread
+import androidx.core.content.FileProvider
 import com.example.deckbridge.BuildConfig
-import com.example.deckbridge.R
 import com.example.deckbridge.logging.DeckBridgeLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import okhttp3.Call
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
+import java.io.File
+import java.io.InterruptedIOException
+import java.net.UnknownHostException
+import java.net.ConnectException
 import java.util.concurrent.TimeUnit
 
 /** State and launch reservations live on the application main scope, not the Home destination. */
@@ -28,9 +34,11 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     private val session = UpdateSession()
     val state = session.state
     private val prefs = appContext.getSharedPreferences("deckbridge_update", Context.MODE_PRIVATE)
-    private val downloads get() = appContext.getSystemService(DownloadManager::class.java)
-    private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
-    private var poll: Job? = null
+    private val http = OkHttpClient.Builder().followSslRedirects(false).retryOnConnectionFailure(false)
+        .callTimeout(15, TimeUnit.SECONDS).build()
+    private val client = http.newBuilder().readTimeout(25, TimeUnit.SECONDS).callTimeout(5, TimeUnit.MINUTES).build()
+    private var transferJob: Job? = null
+    private var call: Call? = null
 
     private fun canInstall() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
         appContext.packageManager.canRequestPackageInstalls()
@@ -44,15 +52,10 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     fun checkForUpdate(manual: Boolean = false) {
         if (!session.beginCheck(manual)) return
         val dismissed = prefs.getString(DISMISSED, "").orEmpty()
-        val cached = pending()
-        if (!manual && cached != null && cached.latestVersion != dismissed) {
-            val id = downloadId()
-            session.restore(cached, id, canInstall())
-            if (id != null) pollDownload(id, cached)
-            return
-        }
+        val pendingUrl = prefs.getString(PENDING_URL, null)
         scope.launch {
             try {
+                val problem = withContext(Dispatchers.IO) { retireLegacyDownload() }
                 val info = withContext(Dispatchers.IO) {
                     val req = Request.Builder()
                         .url("https://api.github.com/repos/JUANES545/DeckBridge/releases/latest")
@@ -64,12 +67,11 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                     }
                 }
                 session.finishCheck(info, dismissed)
-                if (info != null && info.apkDownloadUrl == cached?.apkDownloadUrl &&
-                    state.value is UpdateState.Available && downloadId() != null
-                ) {
-                    val id = checkNotNull(downloadId())
-                    session.restore(info, id, canInstall())
-                    pollDownload(id, info)
+                if (info != null && info.apkDownloadUrl == pendingUrl && state.value is UpdateState.Available) {
+                    session.restore(info, canInstall(), problem)
+                    if (apk(info).isFile && session.requestDownload(canInstall()) != null) {
+                        transfer(info, cacheOnly = true)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -83,37 +85,23 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     @MainThread
     fun dismiss() {
         val info = state.value.infoOrNull ?: return
-        if (state.value is UpdateState.Downloading) return
+        if (state.value is UpdateState.Downloading) {
+            call?.cancel()
+            transferJob?.cancel()
+            session.cancelDownload()
+            return
+        }
         prefs.edit().putString(DISMISSED, info.latestVersion).apply()
-        poll?.cancel()
         session.dismiss()
     }
 
     @MainThread
     fun startDownloadOrRequestPermission() {
         val available = state.value as? UpdateState.Available ?: return
-        savePending(available.info)
+        prefs.edit().putString(PENDING_URL, available.info.apkDownloadUrl)
+            .putString(PENDING_VERSION, available.info.latestVersion).remove(DISMISSED).apply()
         val info = session.requestDownload(canInstall()) ?: return
-        val existing = downloadId()
-        if (existing != null) {
-            pollDownload(existing, info)
-            return
-        }
-        try {
-            // DownloadManager owns the cache and grants the installer access via its content URI.
-            val request = DownloadManager.Request(Uri.parse(info.apkDownloadUrl))
-                .setTitle("DeckBridge ${info.latestVersion}")
-                .setDescription(appContext.getString(R.string.update_downloading, info.latestVersion))
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setMimeType(APK_TYPE)
-            val id = checkNotNull(downloads).enqueue(request)
-            check(id > 0)
-            prefs.edit().putLong(DOWNLOAD_ID, id).apply()
-            pollDownload(id, info)
-        } catch (e: RuntimeException) {
-            DeckBridgeLog.state("update: enqueue failed (${e.javaClass.simpleName})")
-            session.downloadChanged(UpdateState.Available(info, UpdateProblem.DOWNLOAD))
-        }
+        transfer(info, cacheOnly = false)
     }
 
     @MainThread
@@ -132,6 +120,10 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     fun launchInstall(context: Context, apkUri: Uri) {
         val ready = state.value as? UpdateState.ReadyToInstall ?: return
         if (ready.apkUri != apkUri) return
+        if (!apk(ready.info).isFile) {
+            session.restore(ready.info, canInstall(), UpdateProblem.DOWNLOAD)
+            return
+        }
         if (!canInstall()) {
             session.resume(false)
             return
@@ -152,68 +144,98 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
         }
     }
 
-    private fun pollDownload(id: Long, info: UpdateInfo) {
-        poll?.cancel()
-        poll = scope.launch {
-            while (state.value is UpdateState.Downloading) {
-                val next = try {
-                    withContext(Dispatchers.IO) { queryDownload(checkNotNull(downloads), id, info) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: RuntimeException) {
-                    DeckBridgeLog.state("update: query failed (${e.javaClass.simpleName})")
-                    UpdateState.Available(info, UpdateProblem.QUERY)
+    private fun apk(info: UpdateInfo) = File(appContext.cacheDir, "verified-updates/${info.sha256}.apk")
+
+    private fun transfer(info: UpdateInfo, cacheOnly: Boolean) {
+        val previous = transferJob
+        transferJob = scope.launch {
+            // Even a cancelled retry waits for the previous writer to close and delete its partial file.
+            if (previous != null) withContext(NonCancellable) { previous.join() }
+            ensureActive()
+            val request = Request.Builder().url(info.assetUrl).header("Accept", "application/octet-stream").build()
+            val active = client.newCall(request)
+            call = active
+            try {
+                val uri = withContext(Dispatchers.IO) {
+                    val file = apk(info)
+                    if (cacheOnly) {
+                        file.inputStream().use { info.copyVerified(it, null) { ensureActive() } }
+                    } else {
+                        val part = File(appContext.cacheDir, "deckbridge-update.part")
+                        try {
+                            active.execute().use { response ->
+                                if (response.code != 200) throw IOException("HTTP ${response.code}")
+                                part.outputStream().use { output ->
+                                    requireNotNull(response.body).byteStream().use { input ->
+                                        info.copyVerified(input, output) { progress ->
+                                            ensureActive()
+                                            launch(Dispatchers.Main.immediate) {
+                                                session.downloadChanged(UpdateState.Downloading(info, progress))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            ensureActive()
+                            val directory = requireNotNull(file.parentFile)
+                            if (!directory.isDirectory && !directory.mkdirs()) throw IOException("Update cache unavailable")
+                            if (!part.renameTo(file)) throw IOException("Cannot publish verified APK")
+                        } finally {
+                            if (part.exists() && !part.delete()) DeckBridgeLog.state("update: cannot remove partial file")
+                        }
+                    }
+                    FileProvider.getUriForFile(appContext, "${appContext.packageName}.profiles", file)
                 }
-                if (next is UpdateState.Available && next.problem == UpdateProblem.DOWNLOAD) {
-                    prefs.edit().remove(DOWNLOAD_ID).apply()
+                session.downloadChanged(UpdateState.ReadyToInstall(info, uri).afterPermissionCheck(canInstall()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                DeckBridgeLog.state("update: transfer failed (${e.javaClass.simpleName})")
+                val problem = when (e) {
+                    is InvalidApk -> UpdateProblem.INTEGRITY
+                    is InterruptedIOException -> UpdateProblem.STALLED
+                    is UnknownHostException, is ConnectException -> UpdateProblem.NETWORK
+                    else -> UpdateProblem.DOWNLOAD
                 }
-                session.downloadChanged(if (next is UpdateState.ReadyToInstall) next.afterPermissionCheck(canInstall()) else next)
-                if (next !is UpdateState.Downloading) return@launch
-                delay(600)
+                session.downloadChanged(UpdateState.Available(info, problem))
+            } finally {
+                call = null
             }
         }
     }
 
-    private fun queryDownload(dm: DownloadManager, id: Long, info: UpdateInfo): UpdateState {
-        val failed = UpdateState.Available(info, UpdateProblem.DOWNLOAD)
-        val cursor = dm.query(DownloadManager.Query().setFilterById(id))
-            ?: return UpdateState.Available(info, UpdateProblem.QUERY)
-        return cursor.use {
-            if (!it.moveToFirst() || it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)) != info.apkDownloadUrl) {
-                return@use failed
-            }
-            when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
-                DownloadManager.STATUS_SUCCESSFUL -> {
-                    val uri = dm.getUriForDownloadedFile(id)
-                    if (uri?.scheme != "content") failed else UpdateState.ReadyToInstall(info, uri)
+    // Older builds saved a DownloadManager ID. Never poll it or remove a different request.
+    private fun retireLegacyDownload(): UpdateProblem? {
+        val id = prefs.getLong(DOWNLOAD_ID, -1)
+        if (id <= 0) return null
+        val version = prefs.getString(PENDING_VERSION, "").orEmpty()
+        val url = prefs.getString(PENDING_URL, "").orEmpty()
+        try {
+            if (!validAsset(version, url)) return null
+            val dm = appContext.getSystemService(DownloadManager::class.java) ?: return UpdateProblem.DOWNLOAD
+            dm.query(DownloadManager.Query().setFilterById(id))?.use {
+                if (!it.moveToFirst() || it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_URI)) != url ||
+                    it.getString(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TITLE)) != "DeckBridge $version"
+                ) return null
+                val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                if (dm.remove(id) == 0) DeckBridgeLog.state("update: old download no longer present")
+                return when (status) {
+                    DownloadManager.STATUS_PAUSED -> if (reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK ||
+                        reason == DownloadManager.PAUSED_WAITING_TO_RETRY
+                    ) UpdateProblem.NETWORK else UpdateProblem.STALLED
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING -> UpdateProblem.STALLED
+                    else -> UpdateProblem.DOWNLOAD
                 }
-                DownloadManager.STATUS_FAILED -> failed
-                else -> {
-                    val bytes = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                    val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                    UpdateState.Downloading(info, if (total > 0) (bytes.toFloat() / total).coerceIn(0f, 1f) else -1f)
-                }
             }
-        }
-    }
-
-    private fun downloadId() = prefs.getLong(DOWNLOAD_ID, -1).takeIf { it > 0 }
-
-    private fun savePending(info: UpdateInfo) {
-        val edit = prefs.edit()
-        if (prefs.getString(PENDING_URL, null) != info.apkDownloadUrl) edit.remove(DOWNLOAD_ID)
-        edit.putString(PENDING_URL, info.apkDownloadUrl).putString(PENDING_VERSION, info.latestVersion)
-            .remove(DISMISSED).apply()
-    }
-
-    private fun pending(): UpdateInfo? {
-        val version = prefs.getString(PENDING_VERSION, null) ?: return null
-        val url = prefs.getString(PENDING_URL, null) ?: return null
-        if (!isNewerVersion(version, BuildConfig.VERSION_NAME) || !validAsset(version, url)) {
-            prefs.edit().remove(PENDING_VERSION).remove(PENDING_URL).remove(DOWNLOAD_ID).apply()
             return null
+        } catch (e: RuntimeException) {
+            DeckBridgeLog.state("update: cannot retire old download (${e.javaClass.simpleName})")
+            return UpdateProblem.DOWNLOAD
+        } finally {
+            prefs.edit().remove(DOWNLOAD_ID).apply()
         }
-        return UpdateInfo(version, url, "${RELEASES}tag/v$version")
     }
 
     companion object {
@@ -237,10 +259,12 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
             require(versionPattern.matches(version))
             if (!isNewerVersion(version, current)) return null
             val assets = json.getJSONArray("assets")
-            val url = (0 until assets.length()).asSequence()
-                .map { assets.getJSONObject(it).optString("browser_download_url") }
-                .first { validAsset(version, it) }
-            return UpdateInfo(version, url, json.optString("html_url"))
+            val asset = (0 until assets.length()).asSequence().map { assets.getJSONObject(it) }
+                .first { validAsset(version, it.optString("browser_download_url")) }
+            val digest = asset.optString("digest")
+            require(digest.startsWith("sha256:"))
+            return UpdateInfo(version, asset.getString("browser_download_url"), json.optString("html_url"),
+                asset.getLong("id"), asset.getLong("size"), digest.removePrefix("sha256:"))
         }
 
         fun isNewerVersion(latest: String, current: String): Boolean {

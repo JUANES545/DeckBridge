@@ -4,7 +4,7 @@ import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class UpdateProblem { DOWNLOAD, QUERY }
+enum class UpdateProblem { DOWNLOAD, NETWORK, STALLED, CANCELLED, INTEGRITY }
 
 sealed class UpdateState {
     object Idle : UpdateState()
@@ -64,12 +64,16 @@ internal class UpdateSession {
         manualCheck = false
     }
 
-    fun restore(info: UpdateInfo, downloadId: Long?, granted: Boolean) {
+    fun restore(info: UpdateInfo, granted: Boolean, problem: UpdateProblem? = null) {
         mutable.value = when {
-            downloadId != null -> UpdateState.Downloading(info, -1f)
-            granted -> UpdateState.Available(info)
+            granted -> UpdateState.Available(info, problem)
             else -> UpdateState.NeedsPermission(info)
         }
+    }
+
+    fun cancelDownload() {
+        val current = mutable.value as? UpdateState.Downloading ?: return
+        mutable.value = UpdateState.Available(current.info, UpdateProblem.CANCELLED)
     }
 
     fun dismiss() {

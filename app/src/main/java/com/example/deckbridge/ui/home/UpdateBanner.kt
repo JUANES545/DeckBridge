@@ -64,7 +64,7 @@ fun UpdateBanner(
     val dotColor: Color
     val title: String
     val subtitle: String
-    val ctaLabel: String?
+    val ctaLabel: String
     val ctaColor: Color
     val ctaAction: () -> Unit
     val progress: Float?  // null = no bar, -1f = indeterminate, 0..1 = determinate
@@ -74,7 +74,10 @@ fun UpdateBanner(
             dotColor   = ColorBlue
             title      = stringResource(when (updateState.problem) {
                 UpdateProblem.DOWNLOAD -> R.string.update_download_failed
-                UpdateProblem.QUERY -> R.string.update_query_failed
+                UpdateProblem.NETWORK -> R.string.update_network
+                UpdateProblem.STALLED -> R.string.update_stalled
+                UpdateProblem.CANCELLED -> R.string.update_cancelled
+                UpdateProblem.INTEGRITY -> R.string.update_integrity
                 null -> R.string.update_available
             })
             subtitle   = "v${updateState.info.latestVersion}"
@@ -99,9 +102,9 @@ fun UpdateBanner(
                 "${(updateState.progress * 100).toInt()} %"
             else
                 stringResource(R.string.update_preparing)
-            ctaLabel   = null
-            ctaColor   = ColorBlue
-            ctaAction  = {}
+            ctaLabel   = stringResource(R.string.update_cancel)
+            ctaColor   = ColorAmber
+            ctaAction  = onDismiss
             progress   = updateState.progress
         }
         is UpdateState.ReadyToInstall -> {
@@ -163,8 +166,6 @@ fun UpdateBanner(
                     style    = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color    = Color.White.copy(alpha = 0.90f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text     = subtitle,
@@ -175,19 +176,16 @@ fun UpdateBanner(
                 )
             }
 
-            // CTA button (hidden while downloading)
-            if (ctaLabel != null) {
-                TextButton(
-                    onClick        = touchClick(ctaAction),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                ) {
-                    Text(
-                        text       = ctaLabel,
-                        color      = ctaColor,
-                        style      = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+            TextButton(
+                onClick        = touchClick(ctaAction),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(
+                    text       = ctaLabel,
+                    color      = ctaColor,
+                    style      = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
 
             // Dismiss
