@@ -88,6 +88,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit, 
     val resources = LocalResources.current
     val store = remember { context.deckBridgePreferences() }
     val scope = rememberCoroutineScope()
+    val panelScroll = rememberScrollState()
     val messages = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
@@ -210,7 +211,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit, 
     ) { padding ->
         Column(
             Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()
-                .verticalScroll(rememberScrollState()).padding(16.dp),
+                .verticalScroll(panelScroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -220,7 +221,10 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit, 
                 }
             }
             if (tab == 3) {
-                StudioHostsPanel(repository.studio, profiles.keys, deck) { candidate = it }
+                StudioHostsPanel(repository.studio, profiles.keys, deck,
+                    onShowHosts = { scope.launch { panelScroll.scrollTo(0) } },
+                    onProfile = { candidate = it },
+                )
             }
             if (tab < 2) {
                 Text(stringResource(if (preview) R.string.studio_preview_hint else R.string.studio_edit_hint),

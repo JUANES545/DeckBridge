@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/c0245fab-afc5-4aa8-a64e-263c72684ed2
 
 1. Install DeckBridge 3.0.0 on Android 7.0 or later. Start [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0) on your computer. It starts offline.
 2. Enter the computer’s private LAN or Tailscale IPv4 address in the agent. Choose **Activar Studio → Vincular**. Both devices need access to that address on TCP port `8768`.
-3. On Android, choose **Pair with Studio (HTTPS)** in the guide or Settings. Scan the Studio QR with the camera, choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
+3. On Android, choose **Pair with Studio (HTTPS)** in the guide or Settings. If you already have saved computers, choose **Pair a computer** below the list. Scan the Studio QR with the camera, choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
 4. Select the paired address and check for a measured response time. Studio pairing is separate from classic LAN. The app will not switch to HTTP automatically.
 
 Use separate pages for different tasks. You can keep a Windows computer and a Mac paired and switch between them without rebuilding your deck.

@@ -82,6 +82,7 @@ internal fun StudioHostsPanel(
     studio: StudioHosts,
     profiles: Set<String>,
     draft: DeckMultiPageSurface,
+    onShowHosts: () -> Unit,
     onProfile: (DeckMultiPageSurface) -> Unit,
 ) {
     val state by studio.connection.collectAsStateWithLifecycle()
@@ -90,10 +91,19 @@ internal fun StudioHostsPanel(
     var manual by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf<StudioInvitation?>(null) }
     var scanning by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var adding by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var recent by remember(state.selected) { mutableStateOf<StudioHost?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember(state.selected) { mutableStateOf("") }
     var proposal by remember(state.selected) { mutableStateOf<ProposalReview?>(null) }
     val error = stringResource(R.string.studio_host_error)
+    fun showHost(host: StudioHost, notice: String) {
+        recent = host
+        adding = false
+        manual = ""
+        message = notice
+        onShowHosts()
+    }
     fun perform(pairing: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -126,8 +136,9 @@ internal fun StudioHostsPanel(
         message = ""
         invitation = try {
             val parsed = StudioInvitation.parse(raw)
-            if (state.hosts.any { it.fingerprint == parsed.host.fingerprint }) {
-                message = context.getString(R.string.studio_already_paired)
+            val saved = state.hosts.firstOrNull { it.fingerprint == parsed.host.fingerprint }
+            if (saved != null) {
+                showHost(saved, context.getString(R.string.studio_already_paired))
                 null
             } else parsed
         } catch (_: StudioProtocolError) {
@@ -164,6 +175,10 @@ internal fun StudioHostsPanel(
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    state.status?.let { status ->
+        Text("${state.selected?.address.orEmpty()} · HTTPS · ${status.latencyMs} ms", style = MaterialTheme.typography.titleMedium)
+        if (status.needsAgentUpdate) Text(stringResource(R.string.studio_update_agent), color = MaterialTheme.colorScheme.error)
+    }
     state.error?.let {
         Text(when (it) {
             "PROTOCOL" -> stringResource(R.string.studio_incompatible)
@@ -175,35 +190,48 @@ internal fun StudioHostsPanel(
         }, color = MaterialTheme.colorScheme.error)
     }
     if (state.route == StudioRoute.LOCKED) Text(stringResource(R.string.studio_locked))
-    Text(stringResource(R.string.studio_tls_hint))
     if (state.selected != null && state.status == null) {
         if (state.error == null) Text(stringResource(R.string.connect_reconnect_title))
         else StudioButton(R.string.studio_retry_status) { studio.retryStatus() }
     }
-    Text(stringResource(R.string.onboarding_studio_steps))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StudioButton(R.string.studio_scan) { if (!busy) scanning = true }
-        StudioButton(R.string.studio_file) { if (!busy) file.launch(arrayOf("*/*")) }
-        StudioButton(R.string.studio_qr) { if (!busy) qr.launch(arrayOf("image/*")) }
+    val hosts = remember(state.hosts, state.selected, recent) {
+        state.hosts.sortedBy { when (it) { recent -> 0; state.selected -> 1; else -> 2 } }
     }
-    OutlinedTextField(
-        value = manual, onValueChange = { manual = it.take(2049) }, singleLine = true,
-        label = { Text(stringResource(R.string.studio_invite)) }, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    if (manual.isNotBlank()) StudioButton(R.string.studio_review) {
-        if (!busy) {
-            review(manual)
-            manual = ""
+    hosts.forEach { host ->
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(state.selected == host, touchClick { perform { studio.select(host); onShowHosts() } },
+                label = { Text("${host.address}:${host.port} · ${host.fingerprint.take(8)}") })
+            TextButton(onClick = touchClick { perform { studio.forget(host); recent = null } }) {
+                Text(stringResource(R.string.studio_forget))
+            }
         }
     }
-    state.hosts.forEach { host ->
+    if (hosts.isNotEmpty()) {
+        StudioButton(if (adding) R.string.grid_edit_cancel else R.string.settings_add_another_host_title) {
+            if (!busy) {
+                adding = !adding
+                if (!adding) manual = ""
+            }
+        }
+    }
+    if (hosts.isEmpty() || adding) {
+        Text(stringResource(R.string.studio_tls_hint))
+        Text(stringResource(R.string.onboarding_studio_steps))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(state.selected == host, touchClick { perform { studio.select(host) } },
-                label = { Text("${host.address}:${host.port} · ${host.fingerprint.take(8)}") })
-            TextButton(onClick = touchClick { perform { studio.forget(host) } }) {
-                Text(stringResource(R.string.studio_forget))
+            StudioButton(R.string.studio_scan) { if (!busy) scanning = true }
+            StudioButton(R.string.studio_file) { if (!busy) file.launch(arrayOf("*/*")) }
+            StudioButton(R.string.studio_qr) { if (!busy) qr.launch(arrayOf("image/*")) }
+        }
+        OutlinedTextField(
+            value = manual, onValueChange = { manual = it.take(2049) }, singleLine = true,
+            label = { Text(stringResource(R.string.studio_invite)) }, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        if (manual.isNotBlank()) StudioButton(R.string.studio_review) {
+            if (!busy) {
+                review(manual)
+                manual = ""
             }
         }
     }
@@ -212,8 +240,7 @@ internal fun StudioHostsPanel(
         Text(receiptLabel(state.receipt), style = MaterialTheme.typography.titleMedium)
     }
     state.status?.let { status ->
-        Text("Android ${BuildConfig.VERSION_NAME} · Agent ${status.version ?: "—"} · ${status.agentOs} · Studio v1 · ${status.latencyMs} ms")
-        if (status.needsAgentUpdate) Text(stringResource(R.string.studio_update_agent), color = MaterialTheme.colorScheme.error)
+        Text("Android ${BuildConfig.VERSION_NAME} · Agent ${status.version ?: "—"} · ${status.agentOs} · Studio v1")
         if (status.capabilities.isNotEmpty()) {
             var details by remember { mutableStateOf(false) }
             StudioButton(R.string.studio_diagnostics) { details = !details }
@@ -354,7 +381,7 @@ internal fun StudioHostsPanel(
                         invitation = null
                         perform(pairing = true) {
                             studio.pair(pending)
-                            message = context.getString(R.string.studio_saved_select, pending.host.address)
+                            showHost(pending.host, context.getString(R.string.studio_saved_select, pending.host.address))
                         }
                     }) { Text(stringResource(R.string.settings_add_another_host_title)) }
                 }
