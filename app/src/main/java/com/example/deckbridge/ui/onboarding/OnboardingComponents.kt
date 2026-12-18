@@ -65,7 +65,7 @@ fun OnboardingPrimaryCta(
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = OnboardingTheme.accent,
-            contentColor = OnboardingTheme.textPrimary,
+            contentColor = androidx.compose.ui.graphics.Color.White,
             disabledContainerColor = OnboardingTheme.accentDim,
             disabledContentColor = OnboardingTheme.textMuted,
         ),

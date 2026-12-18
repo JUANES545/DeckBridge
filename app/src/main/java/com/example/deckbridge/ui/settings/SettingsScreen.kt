@@ -171,13 +171,14 @@ fun SettingsScreen(
             val items = listOf(
                 settingsItem { AddAnotherHostSettingsCard(layout, onStudioHosts) },
                 settingsItem {
-                    OutlinedButton(onClick = touchClick(onOpenAddAnotherHost), modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.onboarding_p3_add_computer))
-                    }
-                },
-                settingsItem {
-                    OutlinedButton(onClick = touchClick(onGuide), modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.onboarding_repeat))
+                    if (layout.columns == 2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SetupActions(onOpenAddAnotherHost, onGuide, Modifier.weight(1f).heightIn(min = layout.minHeight.dp))
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(layout.gap.dp)) {
+                            SetupActions(onOpenAddAnotherHost, onGuide, Modifier.fillMaxWidth().heightIn(min = 48.dp))
+                        }
                     }
                 },
                 settingsItem {
@@ -188,6 +189,25 @@ fun SettingsScreen(
                         modifier = Modifier.heightIn(min = layout.minHeight.dp),
                         inset = true,
                     )
+                },
+                settingsItem {
+                    val summary = when (updateState) {
+                        UpdateState.Checking -> stringResource(R.string.update_checking)
+                        UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
+                        UpdateState.Current -> stringResource(R.string.update_current)
+                        else -> "DeckBridge ${BuildConfig.VERSION_NAME}"
+                    }
+                    SettingsSection(layout, stringResource(R.string.update_section), summary) {
+                        if (updateState.infoOrNull != null) {
+                            UpdateBanner(updateState, onUpdate, onPermission, onInstall, onDismissUpdate)
+                        } else {
+                            OutlinedButton(
+                                onClick = touchClick(onCheckUpdates),
+                                enabled = updateState != UpdateState.Checking,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(stringResource(R.string.update_check)) }
+                        }
+                    }
                 },
                 settingsItem {
                     SettingsSection(layout, stringResource(R.string.settings_section_windows_pc), slotSummary(state.windowsSlot)) {
@@ -261,25 +281,6 @@ fun SettingsScreen(
                         RawTailCard(state.rawInputDiagnostics)
                     }
                 },
-                settingsItem {
-                    val summary = when (updateState) {
-                        UpdateState.Checking -> stringResource(R.string.update_checking)
-                        UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
-                        UpdateState.Current -> stringResource(R.string.update_current)
-                        else -> "DeckBridge ${BuildConfig.VERSION_NAME}"
-                    }
-                    SettingsSection(layout, stringResource(R.string.update_section), summary) {
-                        if (updateState.infoOrNull != null) {
-                            UpdateBanner(updateState, onUpdate, onPermission, onInstall, onDismissUpdate)
-                        } else {
-                            OutlinedButton(
-                                onClick = touchClick(onCheckUpdates),
-                                enabled = updateState != UpdateState.Checking,
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.update_check)) }
-                        }
-                    }
-                },
             )
             Row(
                 modifier = Modifier.widthIn(max = 1120.dp).fillMaxSize().align(Alignment.TopCenter)
@@ -304,8 +305,18 @@ fun SettingsScreen(
 
 internal class SettingsLayout(widthDp: Float, fontScale: Float) {
     val columns = if (widthDp.coerceAtMost(1120f) >= 44f + 2 * 320f * fontScale.coerceAtLeast(1f)) 2 else 1
-    val minHeight = if (columns == 2) 64 else 72
-    val gap = if (columns == 2) 6 else 12
+    val minHeight = if (columns == 2) 52 else 72
+    val gap = if (columns == 2) 4 else 12
+}
+
+@Composable
+private fun SetupActions(onClassic: () -> Unit, onGuide: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = touchClick(onClassic), modifier = modifier) {
+        Text(stringResource(R.string.onboarding_p3_add_computer))
+    }
+    OutlinedButton(onClick = touchClick(onGuide), modifier = modifier) {
+        Text(stringResource(R.string.onboarding_repeat))
+    }
 }
 
 // Move the actual section between columns so rotation retains expansion, focus and unsaved fields.

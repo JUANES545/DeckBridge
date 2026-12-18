@@ -30,9 +30,9 @@ class SettingsLayoutTest {
     }
 
     @Test
-    fun fourCollapsedRowsLeaveSpaceForAppBarAndSystemInsetsOnSamsung() {
+    fun fiveCollapsedRowsLeaveSpaceForAppBarAndSystemInsetsOnSamsung() {
         val layout = SettingsLayout(914f, 1f)
-        val rows = 8 / layout.columns
+        val rows = 10 / layout.columns
         val required = rows * layout.minHeight + (rows + 1) * layout.gap
         assertTrue(layout.minHeight >= 48)
         assertTrue(required <= 411 - 64 - 24 - 24)

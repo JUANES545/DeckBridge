@@ -302,13 +302,13 @@
     <string name="onboarding_p1_cta">Siguiente</string>
 
     <string name="onboarding_p2_title">Abre DeckBridge Agent 2 en el equipo</string>
-    <string name="onboarding_p2_body">Elige el instalador de Windows o macOS en la página de versiones. Abre el agente, elige la dirección LAN o de Tailscale y activa Studio.</string>
+    <string name="onboarding_p2_body">Instala el agente en Windows o macOS. Elige tu dirección LAN o de Tailscale y activa Studio.</string>
     <string name="onboarding_p2_download_windows">Descargar para Windows</string>
     <string name="onboarding_p2_download_mac">Descargar para macOS</string>
     <string name="onboarding_p2_cta">Continuar</string>
 
     <string name="onboarding_studio">Vincular con Studio (HTTPS)</string>
-    <string name="onboarding_studio_steps">En Agent 2, abre Studio → Vincular. Escanea el QR o importa la invitación antes de dos minutos. Compara la huella y selecciona la dirección guardada.</string>
+    <string name="onboarding_studio_steps">En Studio → Vincular, escanea el QR o importa la invitación en dos minutos. Comprueba la huella y elige el equipo guardado.</string>
     <string name="onboarding_repeat">Volver a ver la guía</string>
     <string name="keyboard_allow_bluetooth">Permitir Bluetooth para ver la batería y mantener activo el teclado</string>
     <string name="camera_settings">Gestionar acceso a la cámara</string>
@@ -324,7 +324,7 @@
     <string name="onboarding_p3_subtitle">Recomendamos Studio por HTTPS. Usa tu red local o Tailscale.</string>
     <string name="onboarding_p3_list_header">Vincular con Agent 2</string>
     <string name="onboarding_p3_add_computer">LAN clásica (HTTP)</string>
-    <string name="onboarding_p3_hint">La LAN clásica no cifra los datos. Úsala solo en una red de confianza con el modo clásico activo en el equipo.</string>
+    <string name="onboarding_p3_hint">La LAN clásica no cifra los datos. Úsala solo en redes de confianza.</string>
     <string name="onboarding_p3_help">Ayuda de LAN clásica</string>
     <string name="onboarding_p3_enter">Entrar a DeckBridge</string>
 

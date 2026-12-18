@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -108,7 +107,7 @@ fun OnboardingFlow(
                 .fillMaxSize()
                 .padding(horizontal = if (isLandscape) 12.dp else 20.dp)
                 .padding(
-                    top = if (isLandscape) 36.dp else 48.dp,
+                    top = 56.dp,
                     bottom = if (isLandscape) 8.dp else 28.dp,
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -371,41 +370,21 @@ private fun OnboardingPageDesktop(
                 .fillMaxHeight(),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
-                // Left — icon
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(OnboardingTheme.cardElevated),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(CircleShape)
-                            .background(OnboardingTheme.card),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Usb,
-                            contentDescription = null,
-                            tint = OnboardingTheme.accent,
-                            modifier = Modifier.size(48.dp),
-                        )
-                    }
-                }
-                VerticalDivider(color = OnboardingTheme.background, thickness = 1.dp)
-                // Right — text + buttons
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .background(OnboardingTheme.cardElevated)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
+                    Icon(Icons.Default.DesktopWindows, null, tint = OnboardingTheme.textSecondary, modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = stringResource(R.string.onboarding_p2_title),
+                        textAlign = TextAlign.Center,
                         color = OnboardingTheme.textPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
@@ -413,11 +392,19 @@ private fun OnboardingPageDesktop(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = stringResource(R.string.onboarding_p2_body),
+                        textAlign = TextAlign.Center,
                         color = OnboardingTheme.textSecondary,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                     )
-                    Spacer(Modifier.height(12.dp))
+                }
+                VerticalDivider(color = OnboardingTheme.background, thickness = 1.dp)
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                ) {
                     OnboardingSecondaryCta(
                         text = stringResource(R.string.onboarding_p2_download_windows),
                         onClick = { uriHandler.openUri(urlWindows) },
@@ -431,7 +418,6 @@ private fun OnboardingPageDesktop(
                             )
                         },
                     )
-                    Spacer(Modifier.height(6.dp))
                     OnboardingSecondaryCta(
                         text = stringResource(R.string.onboarding_p2_download_mac),
                         onClick = { uriHandler.openUri(urlMac) },
@@ -445,8 +431,9 @@ private fun OnboardingPageDesktop(
                             )
                         },
                     )
-                    Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = touchClick(onShare)) { Text(stringResource(R.string.onboarding_share_chooser_title)) }
+                    OnboardingSecondaryCta(stringResource(R.string.onboarding_share_chooser_title), onShare, Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
+                    }
                     OnboardingPrimaryCta(
                         text = stringResource(R.string.onboarding_p2_cta),
                         onClick = onContinue,
@@ -473,7 +460,7 @@ private fun OnboardingPageDesktop(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Usb,
+                        imageVector = Icons.Default.DesktopWindows,
                         contentDescription = null,
                         tint = OnboardingTheme.accent,
                         modifier = Modifier.size(52.dp),
@@ -524,7 +511,9 @@ private fun OnboardingPageDesktop(
                     },
                 )
                 Spacer(Modifier.height(16.dp))
-                TextButton(onClick = touchClick(onShare)) { Text(stringResource(R.string.onboarding_share_chooser_title)) }
+                TextButton(onClick = touchClick(onShare)) {
+                    Text(stringResource(R.string.onboarding_share_chooser_title), color = OnboardingTheme.textSecondary)
+                }
                 OnboardingPrimaryCta(
                     text = stringResource(R.string.onboarding_p2_cta),
                     onClick = onContinue,
@@ -552,14 +541,14 @@ private fun OnboardingPageConnect(
                 .fillMaxHeight(),
         ) {
             Row(modifier = Modifier.fillMaxSize()) {
-                // Left — icons + headline
+                // Keep the instructions scrollable independently of the actions.
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .background(OnboardingTheme.cardElevated)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -574,7 +563,7 @@ private fun OnboardingPageConnect(
                                 .background(OnboardingTheme.card),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Default.Wifi, null, tint = OnboardingTheme.accent, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.Wifi, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(26.dp))
                         }
                         Box(
                             modifier = Modifier
@@ -583,7 +572,7 @@ private fun OnboardingPageConnect(
                                 .background(OnboardingTheme.card),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(Icons.Outlined.Usb, null, tint = OnboardingTheme.accent, modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.QrCode2, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(26.dp))
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -598,74 +587,39 @@ private fun OnboardingPageConnect(
                     Text(
                         text = stringResource(R.string.onboarding_p3_subtitle),
                         color = OnboardingTheme.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         textAlign = TextAlign.Center,
-                        lineHeight = 18.sp,
+                        lineHeight = 20.sp,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.onboarding_studio_steps),
+                        color = OnboardingTheme.textSecondary,
+                        fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        stringResource(R.string.onboarding_p3_hint),
+                        color = OnboardingTheme.textSecondary,
+                        fontSize = 13.sp, lineHeight = 18.sp, textAlign = TextAlign.Center,
                     )
                 }
                 VerticalDivider(color = OnboardingTheme.background, thickness = 1.dp)
-                // Right — list + CTAs
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                    verticalArrangement = Arrangement.Center,
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 ) {
-                    Text(
-                        text = stringResource(R.string.onboarding_p3_list_header),
-                        color = OnboardingTheme.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(OnboardingTheme.listRow),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.onboarding_studio_steps),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            color = OnboardingTheme.textMuted,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            textAlign = TextAlign.Center,
-                        )
-                        OnboardingPrimaryCta(stringResource(R.string.onboarding_studio), onStudio, Modifier.fillMaxWidth())
-                        HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
-                        TextButton(
-                            onClick = touchClick(onAddComputer),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Default.QrCode2, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.onboarding_p3_add_computer),
-                                color = OnboardingTheme.textPrimary,
-                                fontSize = 14.sp,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.onboarding_p3_hint),
-                        color = OnboardingTheme.textMuted,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(16.dp))
+                    OnboardingPrimaryCta(stringResource(R.string.onboarding_studio), onStudio, Modifier.fillMaxWidth())
+                    OnboardingSecondaryCta(stringResource(R.string.onboarding_p3_add_computer), onAddComputer, Modifier.fillMaxWidth())
                     OnboardingSecondaryCta(
                         text = stringResource(R.string.onboarding_p3_help),
                         onClick = onGetHelp,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(8.dp))
                     OnboardingSecondaryCta(
                         text = stringResource(R.string.onboarding_p3_enter),
                         onClick = onEnterApp,
@@ -695,7 +649,7 @@ private fun OnboardingPageConnect(
                             .background(OnboardingTheme.cardElevated),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Default.Wifi, null, tint = OnboardingTheme.accent, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Default.Wifi, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(30.dp))
                     }
                     Box(
                         modifier = Modifier
@@ -704,7 +658,7 @@ private fun OnboardingPageConnect(
                             .background(OnboardingTheme.cardElevated),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Outlined.Usb, null, tint = OnboardingTheme.accent, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Default.QrCode2, null, tint = OnboardingTheme.textPrimary, modifier = Modifier.size(30.dp))
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -726,7 +680,7 @@ private fun OnboardingPageConnect(
                 Text(
                     text = stringResource(R.string.onboarding_p3_list_header),
                     modifier = Modifier.fillMaxWidth(),
-                    color = OnboardingTheme.textMuted,
+                    color = OnboardingTheme.textSecondary,
                     fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -741,7 +695,7 @@ private fun OnboardingPageConnect(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 20.dp),
-                        color = OnboardingTheme.textMuted,
+                        color = OnboardingTheme.textSecondary,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center,
@@ -764,7 +718,7 @@ private fun OnboardingPageConnect(
                 Spacer(Modifier.height(14.dp))
                 Text(
                     text = stringResource(R.string.onboarding_p3_hint),
-                    color = OnboardingTheme.textMuted,
+                    color = OnboardingTheme.textSecondary,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     textAlign = TextAlign.Center,

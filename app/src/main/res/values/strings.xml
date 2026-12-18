@@ -319,13 +319,13 @@
     <string name="onboarding_p1_cta">Next</string>
 
     <string name="onboarding_p2_title">Open DeckBridge Agent 2 on your computer</string>
-    <string name="onboarding_p2_body">Choose the Windows or macOS installer on the releases page. Open the agent, choose your LAN or Tailscale address and enable Studio.</string>
+    <string name="onboarding_p2_body">Install the agent on Windows or macOS. Choose your LAN or Tailscale address and enable Studio.</string>
     <string name="onboarding_p2_download_windows">Download for Windows</string>
     <string name="onboarding_p2_download_mac">Download for macOS</string>
     <string name="onboarding_p2_cta">Continue</string>
 
     <string name="onboarding_studio">Pair with Studio (HTTPS)</string>
-    <string name="onboarding_studio_steps">In Agent 2, open Studio → Pair. Scan the QR or import the invitation within two minutes. Compare the fingerprint, then select the saved address.</string>
+    <string name="onboarding_studio_steps">Open Studio → Pair. Scan the QR or import the invitation within two minutes. Verify the fingerprint and select the saved computer.</string>
     <string name="onboarding_repeat">Replay setup guide</string>
     <string name="keyboard_allow_bluetooth">Allow Bluetooth for keyboard battery and keep-awake</string>
     <string name="camera_settings">Manage camera access</string>
@@ -341,7 +341,7 @@
     <string name="onboarding_p3_subtitle">We recommend Studio over HTTPS. Use your local network or Tailscale.</string>
     <string name="onboarding_p3_list_header">Pair with Agent 2</string>
     <string name="onboarding_p3_add_computer">Classic LAN (HTTP)</string>
-    <string name="onboarding_p3_hint">Classic LAN is unencrypted. Use it only on a trusted network with classic mode enabled on the computer.</string>
+    <string name="onboarding_p3_hint">Classic LAN is unencrypted. Use it only on trusted networks.</string>
     <string name="onboarding_p3_help">Classic LAN help</string>
     <string name="onboarding_p3_enter">Enter DeckBridge</string>
 
