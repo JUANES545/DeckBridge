@@ -24,6 +24,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.example.deckbridge.ui.touchClick
+import com.example.deckbridge.ui.home.UpdateBanner
+import com.example.deckbridge.update.UpdateState
+import com.example.deckbridge.update.infoOrNull
+import com.example.deckbridge.BuildConfig
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,6 +101,12 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     state: AppState,
+    updateState: UpdateState,
+    onCheckUpdates: () -> Unit,
+    onUpdate: () -> Unit,
+    onPermission: () -> Unit,
+    onInstall: (android.net.Uri) -> Unit,
+    onDismissUpdate: () -> Unit,
     onNavigateBack: () -> Unit,
     onOpenAddAnotherHost: () -> Unit,
     onRefreshKeyboards: () -> Unit,
@@ -216,6 +226,25 @@ fun SettingsScreen(
                         SectionLabel(stringResource(R.string.settings_activations_recent))
                         DeckActivationsCompactCard(state.recentDeckActivations.take(SETTINGS_ACTIVATIONS_VISIBLE))
                         RawTailCard(state.rawInputDiagnostics)
+                    }
+                },
+                settingsItem {
+                    val summary = when (updateState) {
+                        UpdateState.Checking -> stringResource(R.string.update_checking)
+                        UpdateState.CheckFailed -> stringResource(R.string.update_check_failed)
+                        UpdateState.Current -> stringResource(R.string.update_current)
+                        else -> "DeckBridge ${BuildConfig.VERSION_NAME}"
+                    }
+                    SettingsSection(layout, stringResource(R.string.update_section), summary) {
+                        if (updateState.infoOrNull != null) {
+                            UpdateBanner(updateState, onUpdate, onPermission, onInstall, onDismissUpdate)
+                        } else {
+                            OutlinedButton(
+                                onClick = touchClick(onCheckUpdates),
+                                enabled = updateState != UpdateState.Checking,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text(stringResource(R.string.update_check)) }
+                        }
                     }
                 },
             )

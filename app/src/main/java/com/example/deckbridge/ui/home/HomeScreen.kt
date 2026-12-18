@@ -102,6 +102,7 @@ import com.example.deckbridge.domain.model.HostDeliveryChannel
 import com.example.deckbridge.domain.model.HostPlatform
 import com.example.deckbridge.domain.model.PlatformSlotState
 import com.example.deckbridge.update.UpdateState
+import com.example.deckbridge.update.infoOrNull
 import com.example.deckbridge.ui.hardware.HardwareMirrorPanel
 import com.example.deckbridge.ui.hardware.MirrorLayoutDensity
 import com.example.deckbridge.ui.hardware.MirrorPadSlot
@@ -207,7 +208,7 @@ fun HomeScreen(
             !state.lanTrustOk ||
             state.lanHealthOk == false
         )
-    val showUpdateBanner = updateState !is UpdateState.Idle && updateState !is UpdateState.Dismissed
+    val showUpdateBanner = updateState.infoOrNull != null
     val charging = rememberDeviceCharging(state.animatedBackgroundMode == AnimatedBackgroundMode.WHEN_CHARGING)
     val showEnergyPulses = when (state.animatedBackgroundMode) {
         AnimatedBackgroundMode.ALWAYS -> true

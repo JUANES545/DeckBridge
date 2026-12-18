@@ -1,4 +1,8 @@
 <resources>
+    <string name="studio_add_button">Add button</string>
+    <string name="studio_button_number">Button %1$d</string>
+    <string name="studio_added_button">Button %1$d selected. Edit the title and choose an action below.</string>
+    <string name="studio_button_limit">This 6 × 6 page is full and the deck has 10 pages. Choose another page or free a slot.</string>
     <string name="studio_position">Row %1$d, column %2$d</string>
     <string name="studio_swap">Swap with selected pad %1$d</string>
     <string name="studio_recording">Recording</string>

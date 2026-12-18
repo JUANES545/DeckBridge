@@ -9,13 +9,14 @@ data class DeckGridLayoutPersisted(
     val rows: Int = 3,
 ) {
     init {
-        require(columns in 1..6 && rows in 1..6 && buttons.size == columns * rows)
+        require(columns in 1..MAX_SIDE && rows in 1..MAX_SIDE && buttons.size == columns * rows)
     }
 
     fun sortedButtons(): List<DeckGridButtonPersisted> = buttons.sortedBy { it.sortIndex }
 
     companion object {
         const val GRID_SLOT_COUNT: Int = 9
+        const val MAX_SIDE = 6
     }
 }
 

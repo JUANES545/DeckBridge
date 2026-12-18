@@ -25,13 +25,13 @@ class MainViewModel(
     val state: StateFlow<AppState> = repository.appState
     val updateState: StateFlow<UpdateState> = updateManager.state
 
-    fun onUpdateTapped(context: Context) = updateManager.startDownloadOrRequestPermission(context)
+    fun onUpdateTapped() = updateManager.startDownloadOrRequestPermission()
+    fun checkForUpdates() = updateManager.checkForUpdate(manual = true)
     fun onUpdatePermissionTapped(context: Context) {
         updateManager.openInstallPermissionSettings(context)
     }
     fun onInstallTapped(context: Context, uri: Uri) = updateManager.launchInstall(context, uri)
     fun onUpdateDismissed() = updateManager.dismiss()
-    fun retryUpdateAfterPermissionGrant() = updateManager.retryAfterPermissionGrant()
 
     fun onDeckButtonTapped(buttonId: String) {
         repository.triggerDeckButton(buttonId, ButtonTriggerSource.TOUCH)

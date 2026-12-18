@@ -69,6 +69,7 @@ import com.example.deckbridge.data.preferences.writePersistedHostPlatform
 import com.example.deckbridge.domain.PlatformActionResolver
 import com.example.deckbridge.data.deck.DeckGridIntentCodec
 import com.example.deckbridge.data.deck.DeckPackage
+import com.example.deckbridge.data.deck.emptyPage
 import com.example.deckbridge.data.preferences.profileLibrary
 import com.example.deckbridge.studio.StudioHosts
 import com.example.deckbridge.studio.StudioRoute
@@ -2365,7 +2366,7 @@ class DeckBridgeRepositoryImpl(
             val surface = DeckGridLayoutJson.decodeMultiPage(raw, res)
                 ?: throw IllegalStateException(app.getString(R.string.grid_edit_err_corrupt_grid))
             if (surface.pages.pages.size >= DeckPagesPersisted.MAX_PAGES) return@runCatching
-            val emptyGrid = buildEmptyPageGrid()
+            val emptyGrid = emptyPage()
             val newPages = surface.pages.pages + emptyGrid
             val newActiveIndex = newPages.size - 1
             val next = surface.copy(
@@ -2520,25 +2521,6 @@ class DeckBridgeRepositoryImpl(
             DeckBridgeLog.state("Page switch could not be persisted: ${e.javaClass.simpleName}")
         }
         Unit
-    }
-
-    private fun buildEmptyPageGrid(): DeckGridLayoutPersisted {
-        val prefix = java.util.UUID.randomUUID().toString().replace("-", "").take(8)
-        val buttons = (0 until DeckGridLayoutPersisted.GRID_SLOT_COUNT).map { i ->
-            DeckGridButtonPersisted(
-                id = "btn_${prefix}_$i",
-                sortIndex = i,
-                label = "",
-                subtitle = "",
-                kind = DeckGridActionKind.NOOP,
-                intentId = "deck.intent.noop",
-                payload = emptyMap(),
-                iconToken = null,
-                enabled = true,
-                visible = true,
-            )
-        }
-        return DeckGridLayoutPersisted(buttons)
     }
 
     private fun normalizeKnobForPersist(knob: DeckKnobPersisted): DeckKnobPersisted {

@@ -212,8 +212,7 @@ fun HardwareMirrorPanel(
                             indicator = indicator,
                             compact = columns >= 4 || rows >= 5 || side < 96.dp,
                             shortLabel = side < (style.textSize * 2 + 48).dp,
-                            empty = !folder && cell?.kind == com.example.deckbridge.domain.deck.DeckGridActionKind.NOOP &&
-                                cell.gestures.isEmpty() && cell.label.isBlank(),
+                            empty = cell?.isEmptySlot == true,
                             onDoubleTap = if ("double" in gestures && slot.deckButtonId.isNotBlank() && onGesture != null) {
                                 { onGesture(slot.deckButtonId, "double") }
                             } else null,

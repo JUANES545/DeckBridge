@@ -55,6 +55,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.example.deckbridge.data.repository.DeckBridgeRepository
 import com.example.deckbridge.domain.deck.*
 import com.example.deckbridge.ui.ModalButtonTouches
@@ -68,6 +72,7 @@ import java.util.UUID
 import com.example.deckbridge.ui.hardware.padDropIndex
 import com.example.deckbridge.ui.hardware.squarePadSide
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) {
     val state by repository.appState.collectAsStateWithLifecycle()
@@ -92,6 +97,8 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     var selected by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }
+    var newButton by remember { mutableStateOf<String?>(null) }
+    val editTarget = remember { BringIntoViewRequester() }
     val page = deck.pages.activePage
     val index = selected.coerceIn(page.buttons.indices)
     val cell = page.buttons[index]
@@ -226,6 +233,17 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                     if (preview) Button(onClick = touchClick { preview = false; tab = 0 }) {
                         Text(stringResource(R.string.studio_edit))
                     } else StudioButton(R.string.studio_preview) { preview = true }
+                    if (!preview && tab == 0) {
+                        Button(enabled = !busy, onClick = touchClick {
+                            val added = editor.addButton { context.getString(R.string.studio_button_number, it) }
+                            if (added == null) {
+                                scope.launch { messages.showSnackbar(context.getString(R.string.studio_button_limit)) }
+                            } else {
+                                selected = added
+                                newButton = editor.draft.value.pages.activePage.buttons[added].id
+                            }
+                        }) { Text(stringResource(R.string.studio_add_button)) }
+                    }
                 }
                 if (preview) {
                     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -267,8 +285,15 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                         }
                     }
                 }
-                OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
-                    label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Column(Modifier.fillMaxWidth().bringIntoViewRequester(editTarget)) {
+                    if (cell.id == newButton && cell.kind == DeckGridActionKind.NOOP && cell.gestures.isEmpty() && cell.folderPageId == null) {
+                        Text(stringResource(R.string.studio_added_button, index + 1),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        LaunchedEffect(cell.id) { editTarget.bringIntoView() }
+                    }
+                    OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
+                        label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                }
                 StudioBindings(cell, deck.pages, state.studioConnection,
                     deck.pages.pages == editor.original.pages.pages && deck.style == editor.original.style &&
                         deck.profileName == editor.original.profileName && deck.knobs == editor.original.knobs,

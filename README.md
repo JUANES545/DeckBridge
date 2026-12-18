@@ -40,11 +40,17 @@ Turn on **Settings → Button vibration** for a short pulse when you tap a butto
 
 Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awake or change automatic host detection. **Diagnostics & logs** shows saved mappings and recent input.
 
+## In-app updates
+
+Open **Settings → Updates → Check for updates** to check GitHub again, including a version you dismissed. If Android asks for permission to install apps from this source, grant it and return to DeckBridge. Tap **Update** to download, then **Install** to open the Android installer. Returning from Settings never starts a download or installation by itself.
+
 ## Studio 3.0
 
 Use **DeckBridge Agent 2.0.0** for Studio protocol v1. OBS, the app mixer and profile sync appear only when the agent reports support. Android 3.0 uses the same signing key as v2.0.1.
 
 Open **Settings → Studio**. Select a pad to edit it, hold and drag to swap pads, or copy one to another page. Preview never sends actions. Use **Save** to apply the draft. The physical keypad follows the first nine positions; larger grids add touch controls.
+
+Choose **Edit → Add button** to select an unused slot or grow the current grid. The new button does nothing until you assign an action. A full 6 × 6 grid starts a new page if the deck has fewer than ten pages. Undo and redo include the grid change.
 
 **Profiles** lets you export, share, preview and restore a `.deckbridge` file. Save a named copy before experimenting. The file contains labels, text macros and artwork, so check it before sharing. It excludes computers, pairing credentials, OS permissions and calibration. **Restore previous deck** brings the last pre-save layout into preview.
 

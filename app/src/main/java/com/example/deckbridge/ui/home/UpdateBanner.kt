@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.deckbridge.update.UpdateState
+import com.example.deckbridge.update.UpdateProblem
 
 private val BannerBackground = Color(0xFF13131F)
 private val BannerBorder = Color.White.copy(alpha = 0.08f)
@@ -71,16 +72,20 @@ fun UpdateBanner(
     when (updateState) {
         is UpdateState.Available -> {
             dotColor   = ColorBlue
-            title      = stringResource(R.string.update_available)
+            title      = stringResource(when (updateState.problem) {
+                UpdateProblem.DOWNLOAD -> R.string.update_download_failed
+                UpdateProblem.QUERY -> R.string.update_query_failed
+                null -> R.string.update_available
+            })
             subtitle   = "v${updateState.info.latestVersion}"
-            ctaLabel   = stringResource(R.string.update_button)
+            ctaLabel   = stringResource(if (updateState.problem == null) R.string.update_button else R.string.update_retry)
             ctaColor   = ColorBlue
             ctaAction  = onUpdate
             progress   = null
         }
         is UpdateState.NeedsPermission -> {
             dotColor   = ColorAmber
-            title      = stringResource(R.string.update_permission_title)
+            title      = stringResource(if (updateState.settingsFailed) R.string.update_settings_failed else R.string.update_permission_title)
             subtitle   = stringResource(R.string.update_permission_hint)
             ctaLabel   = stringResource(R.string.update_allow)
             ctaColor   = ColorAmber
@@ -101,7 +106,7 @@ fun UpdateBanner(
         }
         is UpdateState.ReadyToInstall -> {
             dotColor   = ColorGreen
-            title      = stringResource(R.string.update_ready)
+            title      = stringResource(if (updateState.installFailed) R.string.update_install_failed else R.string.update_ready)
             subtitle   = "v${updateState.info.latestVersion}"
             ctaLabel   = stringResource(R.string.update_install)
             ctaColor   = ColorGreen
@@ -158,7 +163,7 @@ fun UpdateBanner(
                     style    = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color    = Color.White.copy(alpha = 0.90f),
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -186,7 +191,7 @@ fun UpdateBanner(
             }
 
             // Dismiss
-            IconButton(
+            if (updateState !is UpdateState.Downloading) IconButton(
                 onClick  = touchClick(onDismiss),
                 modifier = Modifier.size(48.dp),
             ) {

@@ -296,6 +296,16 @@
     <string name="deck_add_page">Add page</string>
     <string name="deck_page_count">%1$d / %2$d</string>
     <string name="update_available">Update available</string>
+    <string name="update_section">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check_failed">Could not check for updates. Check your connection and try again.</string>
+    <string name="update_current">DeckBridge is up to date</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_download_failed">Download failed or was cancelled</string>
+    <string name="update_query_failed">Cannot check the download</string>
+    <string name="update_settings_failed">Cannot open Android settings</string>
+    <string name="update_install_failed">Cannot open the installer</string>
     <string name="update_button">Update</string>
     <string name="update_permission_title">Permission required</string>
     <string name="update_permission_hint">Allow installation from this source</string>

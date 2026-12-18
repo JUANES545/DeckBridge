@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        (application as DeckBridgeApplication).updateManager.onActivityResumed()
         (application as DeckBridgeApplication).isMainActivityForeground = true
         // Stop background service — app is visible again.
         DeckBridgeService.stop(this)

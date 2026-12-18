@@ -7,8 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import android.content.Intent
@@ -94,17 +92,11 @@ fun DeckBridgeNavHost(
             val state by viewModel.state.collectAsStateWithLifecycle()
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
             val context = LocalContext.current
-            // Auto-retry download if user returns from "Install unknown apps" Settings screen
-            val lifecycleOwner = LocalLifecycleOwner.current
-            val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsStateWithLifecycle()
-            LaunchedEffect(lifecycleState) {
-                if (lifecycleState == Lifecycle.State.RESUMED) viewModel.retryUpdateAfterPermissionGrant()
-            }
             val defaultKnobIds = remember { listOf("knob_top", "knob_middle", "knob_bottom") }
             HomeScreen(
                 state = state,
                 updateState = updateState,
-                onUpdateTapped = { viewModel.onUpdateTapped(context) },
+                onUpdateTapped = viewModel::onUpdateTapped,
                 onUpdatePermissionTapped = { viewModel.onUpdatePermissionTapped(context) },
                 onInstallTapped = { uri -> viewModel.onInstallTapped(context, uri) },
                 onUpdateDismissed = viewModel::onUpdateDismissed,
@@ -139,10 +131,17 @@ fun DeckBridgeNavHost(
         composable(DeckBridgeDestinations.SETTINGS) {
             val viewModel: MainViewModel = viewModel(factory = MainViewModel.factory(repository, updateManager))
             val state by viewModel.state.collectAsStateWithLifecycle()
+            val update by viewModel.updateState.collectAsStateWithLifecycle()
             val context = LocalContext.current
             SettingsTheme {
                 SettingsScreen(
                     state = state,
+                    updateState = update,
+                    onCheckUpdates = viewModel::checkForUpdates,
+                    onUpdate = viewModel::onUpdateTapped,
+                    onPermission = { viewModel.onUpdatePermissionTapped(context) },
+                    onInstall = { viewModel.onInstallTapped(context, it) },
+                    onDismissUpdate = viewModel::onUpdateDismissed,
                     onNavigateBack = { navController.popBackStack() },
                     onOpenAddAnotherHost = {
                         DeckBridgeLog.state("nav Settings → connect (add another host, addHostFlow=1)")

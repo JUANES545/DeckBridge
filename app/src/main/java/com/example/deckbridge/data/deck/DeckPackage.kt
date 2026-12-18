@@ -173,13 +173,17 @@ object DeckPackage {
     }
 }
 
+private fun emptyButton(index: Int) = DeckGridButtonPersisted(
+    "btn_${UUID.randomUUID()}", index, "", "", DeckGridActionKind.NOOP, DeckButtonIntent.Noop.intentId,
+)
+
+internal fun emptyPage() = DeckGridLayoutPersisted(List(DeckGridLayoutPersisted.GRID_SLOT_COUNT, ::emptyButton))
+
 fun DeckGridLayoutPersisted.resizeGrid(width: Int, height: Int): DeckGridLayoutPersisted {
-    require(width in 1..6 && height in 1..6)
+    require(width in 1..DeckGridLayoutPersisted.MAX_SIDE && height in 1..DeckGridLayoutPersisted.MAX_SIDE)
     val ordered = sortedButtons()
     return copy(columns = width, rows = height, buttons = List(width * height) { index ->
-        ordered.getOrNull(index) ?: DeckGridButtonPersisted(
-            "btn_${UUID.randomUUID()}", index, "", "", DeckGridActionKind.NOOP, DeckButtonIntent.Noop.intentId,
-        )
+        ordered.getOrNull(index) ?: emptyButton(index)
     })
 }
 

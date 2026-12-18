@@ -3,6 +3,7 @@ package com.example.deckbridge.data.deck
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
 import com.example.deckbridge.domain.deck.DeckGridLayoutPersisted
+import com.example.deckbridge.domain.deck.DeckGridLayoutPersisted.Companion.MAX_SIDE
 import com.example.deckbridge.domain.deck.DeckMultiPageSurface
 import com.example.deckbridge.domain.deck.DeckPagesPersisted
 import com.example.deckbridge.domain.model.DeckButtonIntent
@@ -37,6 +38,38 @@ class StudioEditor(val original: DeckMultiPageSurface) {
         if (!canRedo) return
         past.addLast(mutable.value)
         mutable.value = future.removeLast()
+    }
+
+    /** Returns the selected index, or null without changing the draft when the active grid and page list are full. */
+    fun addButton(label: (Int) -> String): Int? {
+        val deck = mutable.value
+        val pages = deck.pages.pages.toMutableList()
+        var pageIndex = deck.pages.activePageIndex
+        val page = pages[pageIndex]
+        val empty = page.sortedButtons().indexOfFirst { it.isEmptySlot }
+        val target = when {
+            empty >= 0 -> page
+            page.columns <= page.rows && page.columns < MAX_SIDE -> page.resizeGrid(page.columns + 1, page.rows)
+            page.rows < MAX_SIDE -> page.resizeGrid(page.columns, page.rows + 1)
+            pages.size < DeckPagesPersisted.MAX_PAGES -> {
+                pageIndex = pages.size
+                val blank = emptyPage()
+                pages.add(blank)
+                blank
+            }
+            else -> return null
+        }
+        val index = when {
+            empty >= 0 -> empty
+            pageIndex == deck.pages.activePageIndex -> page.buttons.size
+            else -> 0
+        }
+        val title = label(index + 1)
+        require(title.isNotBlank() && title.length <= 100)
+        val button = target.sortedButtons()[index]
+        pages[pageIndex] = target.pasteButton(index, button.copy(label = title))
+        edit(deck.copy(pages = DeckPagesPersisted(pages, pageIndex)))
+        return index
     }
 
     fun grid(change: (DeckGridLayoutPersisted) -> DeckGridLayoutPersisted) {

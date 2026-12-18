@@ -286,6 +286,16 @@
     <string name="deck_add_page">Añadir página</string>
     <string name="deck_page_count">%1$d / %2$d</string>
     <string name="update_available">Actualización disponible</string>
+    <string name="update_section">Actualizaciones</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_checking">Buscando actualizaciones…</string>
+    <string name="update_check_failed">No se pudieron consultar las actualizaciones. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="update_current">DeckBridge está actualizado</string>
+    <string name="update_retry">Reintentar</string>
+    <string name="update_download_failed">Descarga fallida o cancelada</string>
+    <string name="update_query_failed">No se pudo consultar la descarga</string>
+    <string name="update_settings_failed">No se pudieron abrir los ajustes</string>
+    <string name="update_install_failed">No se pudo abrir el instalador</string>
     <string name="update_button">Actualizar</string>
     <string name="update_permission_title">Permiso necesario</string>
     <string name="update_permission_hint">Permite instalar apps de esta fuente</string>
