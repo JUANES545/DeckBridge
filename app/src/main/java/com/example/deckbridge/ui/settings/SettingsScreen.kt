@@ -23,6 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.example.deckbridge.ui.touchClick
 import com.example.deckbridge.ui.home.UpdateBanner
 import com.example.deckbridge.update.UpdateState
@@ -113,6 +118,8 @@ fun SettingsScreen(
     onHostAutoDetectChanged: (Boolean) -> Unit,
     onButtonFeedbackChanged: (Boolean) -> Unit,
     onStudio: () -> Unit,
+    onStudioHosts: () -> Unit,
+    onGuide: () -> Unit,
     modifier: Modifier = Modifier,
     onApplyWindowsEndpoint: (String, Int) -> Unit = { _, _ -> },
     onTestWindowsHealth: () -> Unit = {},
@@ -162,7 +169,17 @@ fun SettingsScreen(
             val fontScale = LocalDensity.current.fontScale
             val layout = remember(maxWidth, fontScale) { SettingsLayout(maxWidth.value, fontScale) }
             val items = listOf(
-                settingsItem { AddAnotherHostSettingsCard(layout, onOpenAddAnotherHost) },
+                settingsItem { AddAnotherHostSettingsCard(layout, onStudioHosts) },
+                settingsItem {
+                    OutlinedButton(onClick = touchClick(onOpenAddAnotherHost), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.onboarding_p3_add_computer))
+                    }
+                },
+                settingsItem {
+                    OutlinedButton(onClick = touchClick(onGuide), modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.onboarding_repeat))
+                    }
+                },
                 settingsItem {
                     SettingsSwitch(
                         stringResource(R.string.settings_button_feedback), state.buttonFeedback,
@@ -189,6 +206,22 @@ fun SettingsScreen(
                         keyboardStatusLabel(state.physicalKeyboard.state),
                     ) {
                         KeyboardHostCompactCard(state)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val context = LocalContext.current
+                            val permission = Manifest.permission.BLUETOOTH_CONNECT
+                            var granted by remember { mutableStateOf(false) }
+                            val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                                granted = it
+                                if (it) onRefreshKeyboards()
+                            }
+                            LifecycleResumeEffect(context) {
+                                granted = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+                                onPauseOrDispose { }
+                            }
+                            if (!granted) OutlinedButton(onClick = touchClick { request.launch(permission) }) {
+                                Text(stringResource(R.string.keyboard_allow_bluetooth))
+                            }
+                        }
                         OutlinedButton(onClick = touchClick(onOpenHardwareCalibration), modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.settings_calibration_wizard_button))
                         }
@@ -335,7 +368,7 @@ private fun AddAnotherHostSettingsCard(layout: SettingsLayout, onClick: () -> Un
                     .padding(start = 14.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_add_another_host_title),
+                    text = stringResource(R.string.onboarding_studio),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimary,

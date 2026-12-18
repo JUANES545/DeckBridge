@@ -21,10 +21,14 @@ https://github.com/user-attachments/assets/c0245fab-afc5-4aa8-a64e-263c72684ed2
 
 1. Install DeckBridge 3.0.0 on Android 7.0 or later. Start [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0) on your computer. It starts offline.
 2. Enter the computer’s private LAN or Tailscale IPv4 address in the agent. Choose **Activar Studio → Vincular**. Both devices need access to that address on TCP port `8768`.
-3. On Android, open **Settings → Studio → Hosts**. Choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
+3. On Android, choose **Pair with Studio (HTTPS)** in the guide or Settings. Scan the Studio QR with the camera, choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
 4. Select the paired address and check for a measured response time. Studio pairing is separate from classic LAN. The app will not switch to HTTP automatically.
 
 Use separate pages for different tasks. You can keep a Windows computer and a Mac paired and switch between them without rebuilding your deck.
+
+**Settings → Replay setup guide** reopens the guide without clearing profiles, calibration or pairings. Only the live scanner asks for camera access. Bluetooth access is optional under **Keyboard & host** for battery and keep-awake features.
+
+If the certificate date is invalid, check both clocks and time zones. **Check HTTPS connection** retries the status request, not the last action. For a revoked link, forget the saved address and create a new invitation.
 
 ## Classic LAN connection help
 
@@ -32,7 +36,7 @@ For legacy pairing, choose **Usar LAN clásica (HTTP)…** on the computer and c
 
 **Computer missing from discovery?** Check that the agent is running and the network allows devices to reach one another. Guest Wi-Fi often isolates clients. Try the QR code if the network blocks broadcasts.
 
-**Pair by address:** Open Settings, expand Windows PC or Mac (LAN), enter the computer name or IP and port, save the address and test the connection. A successful health check only confirms that the agent responds. Open **Pair a computer**, wait for the scan to finish and select the saved computer. The app also checks saved addresses over HTTP, even when no UDP reply arrives. Approve the pairing code on the computer.
+**Pair by address:** Open Settings, expand Windows PC or Mac (LAN), enter the computer name or IP and port, save the address and test the connection. A successful health check only confirms that the agent responds. Open **Classic LAN (HTTP)**, wait for the scan to finish and select the saved computer. The app also checks saved addresses over HTTP, even when no UDP reply arrives. Approve the pairing code on the computer.
 
 ## Touch and keyboard controls
 

@@ -39,9 +39,13 @@ class StudioInvitation(val host: StudioHost, val invite: String) {
     companion object {
         fun parse(raw: String): StudioInvitation {
             require(raw.length <= 2048)
-            val uri = URI(raw.trim())
-            require(uri.scheme == "deckbridge" && uri.rawAuthority == "studio" && uri.rawPath.isEmpty() && uri.fragment == null)
-            val pairs = uri.rawQuery.split('&')
+            val uri = try {
+                URI(raw.trim())
+            } catch (_: java.net.URISyntaxException) {
+                throw IllegalArgumentException("Invalid Studio invitation")
+            }
+            require(uri.scheme == "deckbridge" && uri.rawAuthority == "studio" && uri.rawPath == "" && uri.fragment == null)
+            val pairs = requireNotNull(uri.rawQuery).split('&')
             val query = pairs.associate { it.substringBefore('=') to it.substringAfter('=') }
             require(pairs.size == 5 && query.keys == setOf("v", "h", "p", "fp", "invite"))
             if (query["v"] != "1") throw StudioProtocolError()

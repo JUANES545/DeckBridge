@@ -150,7 +150,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 private const val KNOB_MIRROR_DEG_PER_TICK = 20f
@@ -223,7 +222,6 @@ class DeckBridgeRepositoryImpl(
     // Session-only: always starts as false so the connect gate shows on every launch when offline.
     private val _skipInitialPcConnect = MutableStateFlow<Boolean?>(false)
 
-    private val pendingOpenPcConnect = AtomicBoolean(false)
 
     private val _lanAgentListScan = MutableStateFlow<LanAgentListScanState>(LanAgentListScanState.Idle)
 
@@ -431,12 +429,6 @@ class DeckBridgeRepositoryImpl(
             DeckBridgeLog.state("onboarding completed")
         }
     }
-
-    override fun requestPostOnboardingOpenPcConnect() {
-        pendingOpenPcConnect.set(true)
-    }
-
-    override fun consumePostOnboardingOpenPcConnect(): Boolean = pendingOpenPcConnect.getAndSet(false)
 
     override val lanAgentListScanState: StateFlow<LanAgentListScanState> = _lanAgentListScan.asStateFlow()
 
@@ -1481,6 +1473,7 @@ class DeckBridgeRepositoryImpl(
             DeckBridgeLog.lan("LAN health retry loop started slot=$p (${delaysMs.size} attempts)")
             for ((attempt, delayMs) in delaysMs.withIndex()) {
                 delay(delayMs)
+                if (studio.connection.value.route != StudioRoute.STANDARD) break
                 val slotHealthOk = _appState.value.let {
                     if (p == HostPlatform.MAC) it.macSlot.healthOk else it.windowsSlot.healthOk
                 }
@@ -1789,6 +1782,7 @@ class DeckBridgeRepositoryImpl(
         lanForegroundDiscoveryJob?.cancel()
         lanForegroundDiscoveryJob = externalScope.launch {
             delay(LAN_FOREGROUND_DISCOVERY_DEBOUNCE_MS)
+            if (studio.connection.value.route != StudioRoute.STANDARD) return@launch
             val activePlatform = lanPlatformForEndpoints()
             val inactivePlatform = if (activePlatform == HostPlatform.WINDOWS) HostPlatform.MAC else HostPlatform.WINDOWS
             // Active slot: full discovery + health

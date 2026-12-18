@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingFlow(
     onFinished: () -> Unit,
+    onStudio: () -> Unit,
     onRequestAddComputer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -153,6 +154,7 @@ fun OnboardingFlow(
                             )
                             else -> OnboardingPageConnect(
                                 isLandscape = isLandscape,
+                                onStudio = onStudio,
                                 onAddComputer = onRequestAddComputer,
                                 onGetHelp = { connectHelpVisible = true },
                                 onEnterApp = onFinished,
@@ -444,6 +446,7 @@ private fun OnboardingPageDesktop(
                         },
                     )
                     Spacer(Modifier.height(12.dp))
+                    TextButton(onClick = touchClick(onShare)) { Text(stringResource(R.string.onboarding_share_chooser_title)) }
                     OnboardingPrimaryCta(
                         text = stringResource(R.string.onboarding_p2_cta),
                         onClick = onContinue,
@@ -521,6 +524,7 @@ private fun OnboardingPageDesktop(
                     },
                 )
                 Spacer(Modifier.height(16.dp))
+                TextButton(onClick = touchClick(onShare)) { Text(stringResource(R.string.onboarding_share_chooser_title)) }
                 OnboardingPrimaryCta(
                     text = stringResource(R.string.onboarding_p2_cta),
                     onClick = onContinue,
@@ -536,6 +540,7 @@ private fun OnboardingPageDesktop(
 @Composable
 private fun OnboardingPageConnect(
     isLandscape: Boolean,
+    onStudio: () -> Unit,
     onAddComputer: () -> Unit,
     onGetHelp: () -> Unit,
     onEnterApp: () -> Unit,
@@ -553,6 +558,7 @@ private fun OnboardingPageConnect(
                         .weight(1f)
                         .fillMaxHeight()
                         .background(OnboardingTheme.cardElevated)
+                        .verticalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -620,7 +626,7 @@ private fun OnboardingPageConnect(
                             .background(OnboardingTheme.listRow),
                     ) {
                         Text(
-                            text = stringResource(R.string.connect_no_hosts_yet),
+                            text = stringResource(R.string.onboarding_studio_steps),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -629,6 +635,7 @@ private fun OnboardingPageConnect(
                             lineHeight = 18.sp,
                             textAlign = TextAlign.Center,
                         )
+                        OnboardingPrimaryCta(stringResource(R.string.onboarding_studio), onStudio, Modifier.fillMaxWidth())
                         HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
                         TextButton(
                             onClick = touchClick(onAddComputer),
@@ -659,7 +666,7 @@ private fun OnboardingPageConnect(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(8.dp))
-                    OnboardingPrimaryCta(
+                    OnboardingSecondaryCta(
                         text = stringResource(R.string.onboarding_p3_enter),
                         onClick = onEnterApp,
                         modifier = Modifier.fillMaxWidth(),
@@ -730,7 +737,7 @@ private fun OnboardingPageConnect(
                         .background(OnboardingTheme.listRow),
                 ) {
                     Text(
-                        text = stringResource(R.string.connect_no_hosts_yet),
+                        text = stringResource(R.string.onboarding_studio_steps),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 20.dp),
@@ -739,6 +746,7 @@ private fun OnboardingPageConnect(
                         lineHeight = 20.sp,
                         textAlign = TextAlign.Center,
                     )
+                    OnboardingPrimaryCta(stringResource(R.string.onboarding_studio), onStudio, Modifier.fillMaxWidth())
                     HorizontalDivider(color = OnboardingTheme.background, thickness = 1.dp)
                     TextButton(
                         onClick = touchClick(onAddComputer),
@@ -768,7 +776,7 @@ private fun OnboardingPageConnect(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
-                OnboardingPrimaryCta(
+                OnboardingSecondaryCta(
                     text = stringResource(R.string.onboarding_p3_enter),
                     onClick = onEnterApp,
                     modifier = Modifier.fillMaxWidth(),

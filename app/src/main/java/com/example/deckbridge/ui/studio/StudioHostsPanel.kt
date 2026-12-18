@@ -29,6 +29,9 @@ import com.example.deckbridge.data.deck.DeckPackage
 import com.example.deckbridge.domain.deck.DeckMultiPageSurface
 import com.example.deckbridge.studio.*
 import com.example.deckbridge.ui.ModalButtonTouches
+import com.example.deckbridge.ui.connect.QrScanScreen
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.deckbridge.ui.touchClick
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
@@ -86,11 +89,12 @@ internal fun StudioHostsPanel(
     val scope = rememberCoroutineScope()
     var manual by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf<StudioInvitation?>(null) }
+    var scanning by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember(state.selected) { mutableStateOf("") }
     var proposal by remember(state.selected) { mutableStateOf<ProposalReview?>(null) }
     val error = stringResource(R.string.studio_host_error)
-    fun perform(block: suspend () -> Unit) {
+    fun perform(pairing: Boolean = false, block: suspend () -> Unit) {
         if (busy) return
         busy = true
         message = ""
@@ -100,36 +104,71 @@ internal fun StudioHostsPanel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StudioHttpError) {
-                message = if (e.code == 409) context.getString(R.string.studio_conflict) else "$error · HTTP ${e.code}"
+                message = when {
+                    pairing && e.code in listOf(400, 401, 403, 409, 410) -> context.getString(R.string.studio_renew)
+                    e.code == 409 -> context.getString(R.string.studio_conflict)
+                    else -> "$error · HTTP ${e.code}"
+                }
             } catch (e: Exception) {
                 // URI and network exceptions can include invitation or credential material.
                 message = when {
                     e.isCertificateDateError() -> context.getString(R.string.studio_tls_date)
                     e is StudioProtocolError -> context.getString(R.string.studio_incompatible)
                     e is javax.net.ssl.SSLException -> context.getString(R.string.studio_tls_failed)
-                    e is java.io.IOException -> error
+                    e is java.io.FileNotFoundException -> context.getString(R.string.studio_file_error)
+                    e is java.io.IOException -> context.getString(R.string.studio_network)
                     else -> context.getString(studioError(e))
+                }
+                fun review(raw: String) {
+                    message = ""
+                    invitation = try {
+                        val parsed = StudioInvitation.parse(raw)
+                        if (state.hosts.any { it.fingerprint == parsed.host.fingerprint }) {
+                            message = context.getString(R.string.studio_already_paired)
+                            null
+                        } else parsed
+                    } catch (_: StudioProtocolError) {
+                        message = context.getString(R.string.studio_incompatible)
+                        null
+                    } catch (_: IllegalArgumentException) {
+                        message = context.getString(R.string.studio_qr_only)
+                        null
+                    }
                 }
             } finally { busy = false }
         }
     }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) perform {
-            invitation = withContext(Dispatchers.IO) {
+            val raw = withContext(Dispatchers.IO) {
                 val bytes = DeckPackage.read(requireNotNull(context.contentResolver.openInputStream(uri)), 2048)
-                StudioInvitation.parse(bytes.toString(Charsets.UTF_8))
+                bytes.toString(Charsets.UTF_8)
             }
+            review(raw)
         }
     }
     val qr = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) perform { invitation = StudioInvitation.parse(readQr(context, uri)) }
+        if (uri != null) perform { review(readQr(context, uri)) }
+    }
+    if (scanning) Dialog(
+        onDismissRequest = { scanning = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        ModalButtonTouches {
+            QrScanScreen(null, onBack = { scanning = false }, onDecoded = { raw ->
+                scanning = false
+                review(raw)
+                true
+            })
+        }
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     if (message.isNotBlank()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
     state.error?.let {
         Text(when (it) {
             "PROTOCOL" -> stringResource(R.string.studio_incompatible)
-            "OFFLINE" -> stringResource(R.string.dash_status_short_offline)
+            "OFFLINE" -> stringResource(R.string.studio_network)
+            "HTTP 401", "HTTP 403" -> stringResource(R.string.studio_repair)
             "TLS_DATE" -> stringResource(R.string.studio_tls_date)
             "TLS" -> stringResource(R.string.studio_tls_failed)
             else -> "$error · $it"
@@ -137,6 +176,28 @@ internal fun StudioHostsPanel(
     }
     if (state.route == StudioRoute.LOCKED) Text(stringResource(R.string.studio_locked))
     Text(stringResource(R.string.studio_tls_hint))
+    if (state.selected != null && state.status == null) {
+        if (state.error == null) Text(stringResource(R.string.connect_reconnect_title))
+        else StudioButton(R.string.studio_retry_status) { studio.retryStatus() }
+    }
+    Text(stringResource(R.string.onboarding_studio_steps))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StudioButton(R.string.studio_scan) { if (!busy) scanning = true }
+        StudioButton(R.string.studio_file) { if (!busy) file.launch(arrayOf("*/*")) }
+        StudioButton(R.string.studio_qr) { if (!busy) qr.launch(arrayOf("image/*")) }
+    }
+    OutlinedTextField(
+        value = manual, onValueChange = { manual = it.take(2049) }, singleLine = true,
+        label = { Text(stringResource(R.string.studio_invite)) }, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = PasswordVisualTransformation(),
+    )
+    if (manual.isNotBlank()) StudioButton(R.string.studio_review) {
+        if (!busy) {
+            review(manual)
+            manual = ""
+        }
+    }
     state.hosts.forEach { host ->
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(state.selected == host, touchClick { perform { studio.select(host) } },
@@ -282,30 +343,19 @@ internal fun StudioHostsPanel(
             },
         )
     }
-    HorizontalDivider()
-    OutlinedTextField(
-        value = manual, onValueChange = { manual = it }, singleLine = true,
-        label = { Text(stringResource(R.string.studio_invite)) }, modifier = Modifier.fillMaxWidth(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        visualTransformation = PasswordVisualTransformation(),
-    )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        StudioButton(R.string.studio_file) { file.launch(arrayOf("*/*")) }
-        StudioButton(R.string.studio_qr) { qr.launch(arrayOf("image/*")) }
-        if (manual.isNotBlank()) StudioButton(R.string.studio_review) {
-            perform { invitation = StudioInvitation.parse(manual); manual = "" }
-        }
-    }
     invitation?.let { pending ->
         AlertDialog(
             onDismissRequest = { invitation = null },
             title = { Text("${pending.host.address}:${pending.host.port}") },
-            text = { Text(stringResource(R.string.studio_pin, pending.host.fingerprint)) },
+            text = { Text(stringResource(R.string.studio_pin, pending.host.fingerprint), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 ModalButtonTouches {
                     Button(enabled = !busy, onClick = touchClick {
                         invitation = null
-                        perform { studio.pair(pending) }
+                        perform(pairing = true) {
+                            studio.pair(pending)
+                            message = context.getString(R.string.studio_saved_select, pending.host.address)
+                        }
                     }) { Text(stringResource(R.string.settings_add_another_host_title)) }
                 }
             },

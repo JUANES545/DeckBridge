@@ -46,6 +46,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.net.toUri
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
@@ -75,7 +77,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 @Composable
 fun QrScanScreen(
-    viewModel: PcConnectionViewModel,
+    viewModel: PcConnectionViewModel?,
     onBack: () -> Unit,
     /** @return true if the payload was accepted (screen may pop). */
     onDecoded: (String) -> Boolean,
@@ -97,8 +99,10 @@ fun QrScanScreen(
         onPauseOrDispose { }
     }
 
+    var asked by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!hasPermission) {
+        if (!hasPermission && !asked) {
+            asked = true
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -107,13 +111,13 @@ fun QrScanScreen(
     var cameraFailed by remember { mutableStateOf(false) }
     val scanLock = remember { AtomicBoolean(false) }
     val decodeDone = remember { AtomicBoolean(false) }
-    val helpVisible by viewModel.helpVisible.collectAsStateWithLifecycle()
-    val addAnotherHost = viewModel.isAddAnotherHostContext
-    val qrError by viewModel.qrScanMessageRes.collectAsStateWithLifecycle()
-    val qrPhase by viewModel.qrPhaseMessageRes.collectAsStateWithLifecycle()
+    val helpVisible = viewModel?.helpVisible?.collectAsStateWithLifecycle()?.value == true
+    val addAnotherHost = viewModel?.isAddAnotherHostContext == true
+    val qrError = viewModel?.qrScanMessageRes?.collectAsStateWithLifecycle()?.value
+    val qrPhase = viewModel?.qrPhaseMessageRes?.collectAsStateWithLifecycle()?.value
 
     LaunchedEffect(Unit) {
-        viewModel.qrScanReset.collect {
+        viewModel?.qrScanReset?.collect {
             decodeDone.set(false)
             scanLock.set(false)
         }
@@ -122,7 +126,7 @@ fun QrScanScreen(
     LaunchedEffect(qrError) {
         if (qrError != null) {
             delay(4_500L)
-            viewModel.consumeQrScanMessage()
+            viewModel?.consumeQrScanMessage()
         }
     }
 
@@ -237,18 +241,28 @@ fun QrScanScreen(
                 )
             }
             if (!hasPermission || cameraFailed) {
-                Box(
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
                         .padding(24.dp),
-                    contentAlignment = Alignment.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
                         text = stringResource(if (cameraFailed) R.string.connect_camera_failed else R.string.connect_qr_permission_denied),
                         color = OnboardingTheme.textSecondary,
                         fontSize = 15.sp,
                         textAlign = TextAlign.Center,
+                    )
+                    if (!hasPermission) OnboardingSecondaryCta(
+                        text = stringResource(R.string.camera_settings),
+                        onClick = {
+                            context.startActivity(android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                "package:${context.packageName}".toUri(),
+                            ))
+                        },
                     )
                 }
             } else {
@@ -288,7 +302,7 @@ fun QrScanScreen(
             ) {
                 InstructionRow(
                     icon = { Icon(Icons.Default.Wifi, null, tint = Color.White, modifier = Modifier.size(18.dp)) },
-                    text = stringResource(R.string.connect_qr_step_lan),
+                    text = stringResource(if (viewModel == null) R.string.onboarding_studio_steps else R.string.connect_qr_step_lan),
                 )
                 Spacer(Modifier.height(14.dp))
                 InstructionRow(
@@ -301,7 +315,9 @@ fun QrScanScreen(
                         )
                     },
                     text = stringResource(
-                        if (addAnotherHost) {
+                        if (viewModel == null) {
+                            R.string.studio_qr_only
+                        } else if (addAnotherHost) {
                             R.string.connect_qr_step_pc_add_host
                         } else {
                             R.string.connect_qr_step_pc
@@ -321,7 +337,7 @@ fun QrScanScreen(
                     text = stringResource(R.string.connect_qr_step_frame),
                 )
                 Spacer(Modifier.height(20.dp))
-                OnboardingSecondaryCta(
+                if (viewModel != null) OnboardingSecondaryCta(
                     text = stringResource(R.string.connect_get_help),
                     onClick = { viewModel.openHelp() },
                     modifier = Modifier.fillMaxWidth(),
@@ -329,7 +345,7 @@ fun QrScanScreen(
             }
         }
 
-        if (helpVisible) {
+        if (helpVisible && viewModel != null) {
             ConnectHelpBottomSheet(
                 onDismiss = { viewModel.closeHelp() },
                 addAnotherHostContext = addAnotherHost,

@@ -1,10 +1,7 @@
 package com.example.deckbridge
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -12,8 +9,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -39,16 +35,8 @@ import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var requestBtConnect: ActivityResultLauncher<String>
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Once BLUETOOTH_CONNECT is granted, re-read the keyboard battery level immediately.
-        requestBtConnect = registerForActivityResult(
-            ActivityResultContracts.RequestPermission()
-        ) { granted ->
-            if (granted) appRepository().refreshAttachedKeyboards()
-        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge()
         val repo = appRepository()
@@ -56,6 +44,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             DeckBridgeTheme {
                 val onboardingGate by repo.onboardingComplete.collectAsStateWithLifecycle(initialValue = null)
+                var afterGuide by rememberSaveable { mutableStateOf<String?>(null) }
                 var minElapsed by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) {
                     delay(700)
@@ -74,8 +63,12 @@ class MainActivity : ComponentActivity() {
                             onboardingGate == false -> {
                                 OnboardingFlow(
                                     onFinished = { repo.markOnboardingFinished() },
+                                    onStudio = {
+                                        afterGuide = DeckBridgeDestinations.STUDIO_HOSTS
+                                        repo.markOnboardingFinished()
+                                    },
                                     onRequestAddComputer = {
-                                        repo.requestPostOnboardingOpenPcConnect()
+                                        afterGuide = DeckBridgeDestinations.connectGraphRoute(false)
                                         repo.markOnboardingFinished()
                                     },
                                     modifier = Modifier.fillMaxSize(),
@@ -88,6 +81,12 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize(),
                                     startDestination = DeckBridgeDestinations.HOME,
                                 )
+                                LaunchedEffect(navController) {
+                                    afterGuide?.let { route ->
+                                        navController.navigate(route) { launchSingleTop = true }
+                                        afterGuide = null
+                                    }
+                                }
                             }
                         }
                     }
@@ -105,13 +104,6 @@ class MainActivity : ComponentActivity() {
         appRepository().studio.foreground(true)
         appRepository().refreshAttachedKeyboards()
         appRepository().refreshLanDiscoveryOnForeground()
-        // BLUETOOTH_CONNECT is needed on API 31+ for keyboard battery level and keep-alive pings.
-        // Request it proactively so the feature works without any extra UI step.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestBtConnect.launch(Manifest.permission.BLUETOOTH_CONNECT)
-        }
     }
 
     override fun onStop() {

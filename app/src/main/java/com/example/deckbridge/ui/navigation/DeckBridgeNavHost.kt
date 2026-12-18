@@ -34,6 +34,7 @@ import com.example.deckbridge.logging.DeckBridgeLog
 import com.example.deckbridge.ui.settings.SettingsScreen
 import com.example.deckbridge.ui.theme.SettingsTheme
 import com.example.deckbridge.ui.studio.StudioScreen
+import com.example.deckbridge.ui.onboarding.OnboardingFlow
 import kotlinx.coroutines.flow.collect
 
 object DeckBridgeDestinations {
@@ -41,6 +42,8 @@ object DeckBridgeDestinations {
     const val CALIBRATION = "calibration"
     const val SETTINGS = "settings"
     const val STUDIO = "studio"
+    const val STUDIO_HOSTS = "studio_hosts"
+    const val GUIDE = "guide"
     const val GRID_EDIT = "grid_edit/{buttonId}"
     const val KNOB_EDIT = "knob_edit/{knobId}"
     /** Nested graph: `0` = first-run / gate flow, `1` = “add another computer” from Settings. */
@@ -68,14 +71,8 @@ fun DeckBridgeNavHost(
     val gateActive by repository.initialConnectGateActive.collectAsStateWithLifecycle()
     val onLeaveConnectionGate = {
         repository.markSkipInitialPcConnect(true)
-    }
-
-    LaunchedEffect(Unit) {
-        if (repository.consumePostOnboardingOpenPcConnect()) {
-            navController.navigate(DeckBridgeDestinations.connectGraphRoute(addAnotherHost = false)) {
-                launchSingleTop = true
-            }
-        }
+        navController.popBackStack()
+        Unit
     }
 
     NavHost(
@@ -115,7 +112,10 @@ fun DeckBridgeNavHost(
                 onHostPlatformSelected = viewModel::onHostPlatformSelected,
                 onOpenSettings = { navController.navigate(DeckBridgeDestinations.SETTINGS) },
                 onGoToConnect = {
-                    navController.navigate(DeckBridgeDestinations.connectGraphRoute(addAnotherHost = false)) {
+                    val route = if (state.studioConnection.route == com.example.deckbridge.studio.StudioRoute.STANDARD) {
+                        DeckBridgeDestinations.connectGraphRoute(addAnotherHost = false)
+                    } else DeckBridgeDestinations.STUDIO_HOSTS
+                    navController.navigate(route) {
                         launchSingleTop = true
                     }
                 },
@@ -171,12 +171,32 @@ fun DeckBridgeNavHost(
                     onKeepKeyboardAwakeChanged = viewModel::setKeepKeyboardAwake,
                     onButtonFeedbackChanged = repository::setButtonFeedback,
                     onStudio = { navController.navigate(DeckBridgeDestinations.STUDIO) },
+                    onGuide = { navController.navigate(DeckBridgeDestinations.GUIDE) { launchSingleTop = true } },
+                    onStudioHosts = { navController.navigate(DeckBridgeDestinations.STUDIO_HOSTS) { launchSingleTop = true } },
                 )
             }
         }
         composable(DeckBridgeDestinations.STUDIO) {
             SettingsTheme {
                 StudioScreen(repository, onBack = { navController.popBackStack() })
+            }
+            composable(DeckBridgeDestinations.STUDIO_HOSTS) {
+                SettingsTheme {
+                    StudioScreen(repository, onBack = { navController.popBackStack() }, openHosts = true)
+                }
+            }
+            composable(DeckBridgeDestinations.GUIDE) {
+                fun open(route: String) {
+                    navController.navigate(route) {
+                        popUpTo(DeckBridgeDestinations.GUIDE) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+                OnboardingFlow(
+                    onFinished = { navController.popBackStack() },
+                    onStudio = { open(DeckBridgeDestinations.STUDIO_HOSTS) },
+                    onRequestAddComputer = { open(DeckBridgeDestinations.connectGraphRoute(true)) },
+                )
             }
         }
         composable(DeckBridgeDestinations.CALIBRATION) {

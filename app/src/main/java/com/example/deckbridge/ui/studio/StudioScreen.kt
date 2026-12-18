@@ -75,7 +75,7 @@ import com.example.deckbridge.ui.hardware.squarePadSide
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) {
+internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit, openHosts: Boolean = false) {
     val state by repository.appState.collectAsStateWithLifecycle()
     val initial = state.studioDeck
     if (initial == null) {
@@ -95,7 +95,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     var profiles by remember { mutableStateOf(emptyMap<String, String>()) }
     var history by remember { mutableStateOf(emptyList<String>()) }
     var icons by remember { mutableStateOf(emptyMap<String, String>()) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(if (openHosts) 3 else 0) }
     var selected by remember { mutableIntStateOf(0) }
     var copied by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf(false) }

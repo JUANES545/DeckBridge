@@ -314,30 +314,43 @@
 
     <string name="onboarding_p1_kicker">What is DeckBridge?</string>
     <string name="onboarding_p1_title">Your phone as a focused control surface for the PC</string>
-    <string name="onboarding_p1_body">Launch actions, switch profiles, and keep icons readable at a glance—without leaving your flow on the computer.</string>
-    <string name="onboarding_p1_footer">Start free; refine your layout anytime.</string>
+    <string name="onboarding_p1_body">Control audio, run shortcuts and switch profiles from your phone.</string>
+    <string name="onboarding_p1_footer">You can set up buttons before connecting a computer.</string>
     <string name="onboarding_p1_cta">Next</string>
 
-    <string name="onboarding_p2_title">Open the desktop companion first</string>
-    <string name="onboarding_p2_body">DeckBridge talks to a small agent on your computer. Leave it running so this device can pair and send commands.</string>
+    <string name="onboarding_p2_title">Open DeckBridge Agent 2 on your computer</string>
+    <string name="onboarding_p2_body">Choose the Windows or macOS installer on the releases page. Open the agent, choose your LAN or Tailscale address and enable Studio.</string>
     <string name="onboarding_p2_download_windows">Download for Windows</string>
     <string name="onboarding_p2_download_mac">Download for macOS</string>
     <string name="onboarding_p2_cta">Continue</string>
 
+    <string name="onboarding_studio">Pair with Studio (HTTPS)</string>
+    <string name="onboarding_studio_steps">In Agent 2, open Studio → Pair. Scan the QR or import the invitation within two minutes. Compare the fingerprint, then select the saved address.</string>
+    <string name="onboarding_repeat">Replay setup guide</string>
+    <string name="keyboard_allow_bluetooth">Allow Bluetooth for keyboard battery and keep-awake</string>
+    <string name="camera_settings">Manage camera access</string>
+    <string name="studio_scan">Scan Studio QR</string>
+    <string name="studio_qr_only">Use a Studio invitation from Agent 2, not a classic LAN QR.</string>
+    <string name="studio_saved_select">Paired. Select %1$s below to use this computer.</string>
+    <string name="studio_already_paired">Already paired. Select the saved address below.</string>
+    <string name="studio_renew">Invitation expired or rejected. Generate a new one in Agent 2.</string>
+    <string name="studio_network">Cannot reach Studio. Check Agent 2, the network and the address.</string>
+    <string name="studio_repair">Access denied. Check the link on the computer. If revoked, forget this address and pair again.</string>
+    <string name="studio_retry_status">Check HTTPS connection</string>
     <string name="onboarding_p3_title">Connect to your computer</string>
-    <string name="onboarding_p3_subtitle">Today: same Wi‑Fi (LAN). More paths will arrive later.</string>
-    <string name="onboarding_p3_list_header">Nearby computers</string>
-    <string name="onboarding_p3_add_computer">Add computer</string>
-    <string name="onboarding_p3_hint">Tip: stay on the same network as the PC and keep the agent running. If nothing appears, you can still enter the app and set the address manually.</string>
-    <string name="onboarding_p3_help">Get help</string>
+    <string name="onboarding_p3_subtitle">We recommend Studio over HTTPS. Use your local network or Tailscale.</string>
+    <string name="onboarding_p3_list_header">Pair with Agent 2</string>
+    <string name="onboarding_p3_add_computer">Classic LAN (HTTP)</string>
+    <string name="onboarding_p3_hint">Classic LAN is unencrypted. Use it only on a trusted network with classic mode enabled on the computer.</string>
+    <string name="onboarding_p3_help">Classic LAN help</string>
     <string name="onboarding_p3_enter">Enter DeckBridge</string>
 
     <!-- PC connection flow -->
     <string name="connect_back">Back</string>
     <string name="connect_rescan">Scan again</string>
-    <string name="connect_title">Connect your computer</string>
+    <string name="connect_title">Classic LAN (HTTP)</string>
     <string name="connect_subtitle">DeckBridge uses the LAN agent today; more transports will follow.</string>
-    <string name="connect_title_add_host">Add another computer</string>
+    <string name="connect_title_add_host">Pair over classic LAN (HTTP)</string>
     <string name="connect_subtitle_add_host">You can pair one Windows PC and one Mac. Choosing another computer on the same platform replaces the previous pairing.</string>
     <string name="connect_list_header">Nearby computers</string>
     <string name="lan_discovered_agent_label_mac">Mac · %1$s</string>
@@ -360,7 +373,7 @@
     <string name="connect_select_blocked_other">This computer is already linked to another phone. Unpair on the PC first.</string>
     <string name="connect_get_help">Get help</string>
     <string name="connect_help_title">How connection works</string>
-    <string name="connect_help_body">1) Install and open the DeckBridge agent on your PC.\n2) Put the phone and PC on the same LAN (Wi‑Fi).\n3) Scan a pairing QR or pick a computer, then approve the short code on the PC (see the agent console).</string>
+    <string name="connect_help_body">Enable classic LAN in Agent 2 on a trusted network. Choose the computer or scan its classic QR, then approve the code on the computer.</string>
     <string name="connect_help_title_add_host">Adding another computer</string>
     <string name="connect_help_body_add_host">1) Open DeckBridge Agent on Windows or Mac.\n2) Connect both devices to the same network.\n3) Scan the QR code or choose your computer from the list and approve the code in the agent.</string>
     <string name="connect_help_close">Got it</string>
@@ -382,8 +395,8 @@
     <string name="connect_qr_permission_denied">Camera access is needed to scan a pairing QR.</string>
     <string name="connect_camera_failed">Camera unavailable. Go back and select your computer from the list.</string>
     <string name="connect_qr_step_lan">Use the same Wi‑Fi as your computer.</string>
-    <string name="connect_qr_step_pc">On the computer agent (Windows or Mac), press z in the agent console to open the pairing QR.</string>
-    <string name="connect_qr_step_pc_add_host">On the new Windows or Mac agent, press z in the console to show the pairing QR for this additional computer.</string>
+    <string name="connect_qr_step_pc">Show the classic LAN pairing QR in the desktop agent.</string>
+    <string name="connect_qr_step_pc_add_host">Show the classic LAN QR on the new computer.</string>
     <string name="connect_qr_step_frame">Align the QR inside the frame until it locks.</string>
     <string name="connect_qr_invalid">This QR isn’t a valid DeckBridge link.</string>
     <string name="connect_qr_phase_bootstrapping">Connecting to your computer…</string>

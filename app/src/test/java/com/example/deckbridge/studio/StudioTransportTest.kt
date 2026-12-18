@@ -99,6 +99,59 @@ class StudioTransportTest {
             invite.replace(fp, "wrong"), invite.replace("100.64.0.1", "example.org"))) {
             assertTrue(runCatching { StudioInvitation.parse(s) }.isFailure)
         }
+        for (raw in listOf("deckbridge://studio", "deckbridge://studio?bad input", "deckbridge:studio", "https://example.org")) {
+            assertThrows(IllegalArgumentException::class.java) { StudioInvitation.parse(raw) }
+        }
+        assertThrows(StudioProtocolError::class.java) { StudioInvitation.parse(invite.replace("v=1", "v=9")) }
+    }
+
+    @Test fun repeatedReconnectsOnlyProbeStatusAndNeverReplayAnUnconfirmedAction() = runBlocking {
+        MockWebServer().use { server ->
+            server.useHttps(HandshakeCertificates.Builder().heldCertificate(cert).build().sslSocketFactory(), false)
+            val vault = object : HostVault {
+                override fun read() = JSONObject().put("selected", fp).put(fp, JSONObject()
+                    .put("fp", fp).put("address", host.address).put("port", server.port).put("token", "test-token"))
+                override fun write(data: JSONObject) = fail("Reconnecting must not change the saved host")
+            }
+            val hosts = StudioHosts(vault, this@runBlocking) { fail("No HTTP fallback") }
+            val echo = JSONObject().put("type", "test_echo")
+            fun healthy() = MockResponse().setBody("""{"ok":true,"protocol":1,"host_id":"$fp","agent_os":"windows","capabilities":["test_echo"]}""")
+            try {
+                withTimeout(60_000) {
+                    hosts.connection.first { it.route == StudioRoute.SECURE }
+                    server.enqueue(healthy())
+                    hosts.foreground(true)
+                    hosts.connection.first { it.status != null }
+                    server.enqueue(MockResponse().setBody("""{"ok":true,"id":"unconfirmed"}"""))
+                    assertTrue(hosts.send(echo).isFailure)
+                    repeat(12) { cycle ->
+                        hosts.foreground(false)
+                        assertNull(hosts.connection.value.status)
+                        server.enqueue(MockResponse().setResponseCode(if (cycle % 2 == 0) 503 else 403))
+                        server.enqueue(healthy())
+                        hosts.foreground(true)
+                        hosts.foreground(true)
+                        val offline = hosts.connection.first { it.error != null }
+                        assertNull(offline.status)
+                        assertEquals(StudioRoute.SECURE, offline.route)
+                        assertTrue(hosts.send(echo).isFailure)
+                        if (cycle % 2 != 0) {
+                            hosts.retryStatus()
+                            hosts.retryStatus()
+                        }
+                        assertEquals(fp, hosts.connection.first { it.status != null }.selected?.fingerprint)
+                    }
+                }
+            } finally {
+                hosts.foreground(false)
+            }
+            assertEquals(26, server.requestCount)
+            repeat(26) { index ->
+                val request = server.takeRequest()
+                assertEquals(if (index == 1) "POST" else "GET", request.method)
+                assertEquals(if (index == 1) "/studio/v1/action" else "/studio/v1/status", request.path)
+            }
+        }
     }
 
     @Test fun certificateAndIpMustBothMatch() {

@@ -48,14 +48,6 @@ interface DeckBridgeRepository {
     fun markSkipInitialPcConnect(skip: Boolean = true)
 
     /**
-     * After first-run onboarding, [consumePostOnboardingOpenPcConnect] can send the user to the PC connection flow.
-     */
-    fun requestPostOnboardingOpenPcConnect()
-
-    /** One-shot: if user chose “Add computer” on onboarding, navigate to PC connect. */
-    fun consumePostOnboardingOpenPcConnect(): Boolean
-
-    /**
      * UDP multi-reply scan for LAN agents (UI list). Independent of [refreshLanDiscoveryOnForeground] single pick.
      */
     val lanAgentListScanState: StateFlow<LanAgentListScanState>

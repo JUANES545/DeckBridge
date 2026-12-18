@@ -128,6 +128,7 @@ class StudioHosts internal constructor(
     constructor(context: Context, scope: CoroutineScope, onStandardSelected: () -> Unit) :
         this(StudioVault(context), scope, onStandardSelected)
     private val lock = Mutex()
+    private val statusLock = Mutex()
     private val mutable = MutableStateFlow(StudioConnection())
     val connection = mutable.asStateFlow()
     private class Session(val api: StudioTransport, val token: String)
@@ -226,7 +227,14 @@ class StudioHosts internal constructor(
     }
 
     fun foreground(active: Boolean) {
+        if (visible == active && poll?.isActive == true) return
         visible = active
+        refresh()
+    }
+
+    fun retryStatus() {
+        if (!visible || session == null || mutable.value.error == null) return
+        mutable.update { it.copy(error = null) }
         refresh()
     }
 
@@ -254,15 +262,19 @@ class StudioHosts internal constructor(
             var pause = 1000L
             while (isActive && target === session) {
                 try {
-                    val status = target.api.status(target.token)
-                    if (target !== session) return@launch
+                    // A cancelled blocking HTTPS call can still be draining on the IO dispatcher.
+                    val status = statusLock.withLock {
+                        ensureActive()
+                        target.api.status(target.token)
+                    }
+                    if (!isActive || !visible || target !== session) return@launch
                     mutable.update { it.copy(status = status, error = null) }
                     pause = 1000L
                     delay(3000L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (target !== session) return@launch
+                    if (!isActive || !visible || target !== session) return@launch
                     val reason = when {
                         e is StudioProtocolError || (e is StudioHttpError && e.code in listOf(404, 426)) -> "PROTOCOL"
                         e is StudioHttpError -> "HTTP ${e.code}"
@@ -271,7 +283,7 @@ class StudioHosts internal constructor(
                         else -> "OFFLINE"
                     }
                     mutable.update { it.copy(status = null, error = reason) }
-                    if (reason == "PROTOCOL" || (e is StudioHttpError && e.code == 401)) return@launch
+                    if (reason == "PROTOCOL" || (e is StudioHttpError && e.code in listOf(401, 403))) return@launch
                     delay(pause)
                     pause = (pause * 2).coerceAtMost(30000L)
                 }
