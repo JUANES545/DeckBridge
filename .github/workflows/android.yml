@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    branches: [master, 'feature/**']
+    branches: [master, develop, main, 'feature/**']
   pull_request:
 
 permissions:

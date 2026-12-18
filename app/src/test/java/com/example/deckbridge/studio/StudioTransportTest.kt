@@ -21,6 +21,15 @@ import org.junit.Test
 import java.security.cert.CertificateException
 
 class StudioTransportTest {
+    @Test fun prolongedHttpsOutagesCapEachWaitAtTenSecondsAndRecoveryResetsIt() {
+        val backoff = StudioBackoff()
+        repeat(2) {
+            assertEquals(listOf(1_000L, 2_000L, 4_000L, 8_000L), List(4) { backoff.nextDelayMs() })
+            repeat(360) { assertEquals(10_000L, backoff.nextDelayMs()) }
+            backoff.reset()
+        }
+    }
+
     private val cert = HeldCertificate.Builder().addSubjectAlternativeName("127.0.0.1").build()
     private val fp = cert.certificate.encoded.toByteString().sha256().hex()
     private val host = StudioHost("127.0.0.1", 8768, fp)

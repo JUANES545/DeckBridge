@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [3.0.1] - 2026-12-18
+
+**Android 7.0+ · version code 16 · [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0) · Studio protocol v1**
+
+### Changed
+
+- Studio now waits at most 10 seconds between HTTPS status retries, down from 30. A successful check resets the delay. Network recovery never replays a shortcut or switches to HTTP.
+- The setup guide separates Studio from classic LAN. Scan a Studio QR or import an invitation, then select the saved computer. Replay the guide from Settings without clearing data.
+- Add buttons in Studio without replacing existing assignments. A full 6 × 6 grid can start a new page. Undo and redo include the layout change.
+
+### Fixed
+
+- Classic LAN checks the active paired computer while the app is visible and keeps checking through extended outages.
+- In-app updates return to the banner after permission changes. Downloads use private storage and verify the release size and SHA-256 before installation. Settings can recover a dismissed update.
+- Landscape layouts leave more room for setup actions, saved computers and update controls.
+
+**Upgrade:** Install over v2.0.1 or v3.0.0 without uninstalling. On v2.0.0 or earlier, the signing certificate differs. Save your layouts, shortcuts and calibration outside the app before uninstalling. Uninstalling deletes local data. Install the new APK, recreate your deck and pair again.
+
 ## [3.0.0] - 2026-12-17
 
 **Compatibility:** Android 3.0.0 (code 15) uses Studio protocol v1 with [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0). The desktop agent starts offline. Enable Studio and pair separately from classic LAN. Install over v2.0.1 without uninstalling. For v2.0.0 or earlier, read the migration warning below first.

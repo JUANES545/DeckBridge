@@ -27,6 +27,20 @@ import javax.crypto.spec.GCMParameterSpec
 enum class Receipt { NONE, SENDING, CONFIRMED, OFFLINE, BLOCKED, REJECTED, UNKNOWN }
 enum class StudioRoute { LOCKED, STANDARD, SECURE }
 
+internal class StudioBackoff {
+    private var pauseMs = 1_000L
+
+    fun nextDelayMs(): Long {
+        val delay = pauseMs
+        pauseMs = (pauseMs * 2).coerceAtMost(10_000L)
+        return delay
+    }
+
+    fun reset() {
+        pauseMs = 1_000L
+    }
+}
+
 internal fun receiptForFailure(e: Throwable): Receipt = when {
     e is AgentRejected || (e is StudioHttpError && e.code in listOf(400, 401, 403, 404, 422)) -> Receipt.REJECTED
     e is java.net.ConnectException || e is java.net.NoRouteToHostException ||
@@ -259,7 +273,7 @@ class StudioHosts internal constructor(
             return
         }
         poll = scope.launch {
-            var pause = 1000L
+            val backoff = StudioBackoff()
             while (isActive && target === session) {
                 try {
                     // A cancelled blocking HTTPS call can still be draining on the IO dispatcher.
@@ -269,7 +283,7 @@ class StudioHosts internal constructor(
                     }
                     if (!isActive || !visible || target !== session) return@launch
                     mutable.update { it.copy(status = status, error = null) }
-                    pause = 1000L
+                    backoff.reset()
                     delay(3000L)
                 } catch (e: CancellationException) {
                     throw e
@@ -284,8 +298,7 @@ class StudioHosts internal constructor(
                     }
                     mutable.update { it.copy(status = null, error = reason) }
                     if (reason == "PROTOCOL" || (e is StudioHttpError && e.code in listOf(401, 403))) return@launch
-                    delay(pause)
-                    pause = (pause * 2).coerceAtMost(30000L)
+                    delay(backoff.nextDelayMs())
                 }
             }
         }
