@@ -37,7 +37,9 @@ Turn on **Settings → Button vibration** for a short pulse when you tap a butto
 
 Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awake or change automatic host detection. **Diagnostics & logs** shows saved mappings and recent input.
 
-## Studio (development branch)
+## Studio 3.0
+
+Use **DeckBridge Agent 2.0.0** for Studio protocol v1. OBS, the app mixer and profile sync appear only when the agent reports support. Android 3.0 uses the same signing key as v2.0.1.
 
 Open **Settings → Studio**. Select a pad to edit it, hold and drag to swap pads, or copy one to another page. Preview never sends actions. Use **Save** to apply the draft. The physical keypad follows the first nine positions; larger grids add touch controls.
 

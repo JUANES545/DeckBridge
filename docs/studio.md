@@ -18,6 +18,18 @@ For `studio.app_launch`, `studio.obs_hotkey` and `studio.volume_set`, select an 
 
 ## Transport
 
+Android 3.0.0 (code 15) targets Agent 2.0.0 and Studio protocol v1. **Hosts → Connection details** lists current capabilities and the certificate fingerprint. On supported hosts, choose an OBS scene or change an individual audio session. Recording and streaming labels are read-only. Session identifiers stay on the host connection and are not part of exported profiles.
+
+**Propose this profile** sends the reviewed draft to the selected computer only after confirmation. The proposal includes the shared revision. A 202 response means pending review, not approval. A conflict leaves both copies unchanged: fetch and review the current proposal before retrying. The app never automatically resends a profile.
+
 Studio v1 uses HTTPS on the invited IPv4 address (default port 8768). It checks the certificate dates, the SHA-256 fingerprint of the DER certificate, its signature and IP SAN. Redirects and automatic action retries are disabled. Android Keystore protects the host vault outside the backup directory. The selected host persists across restarts; failure to read its state blocks delivery instead of switching to HTTP.
 
 The foreground dashboard uses measured round-trip time and available host status. Unavailable values are not simulated. Acknowledgements must match the submitted UUID. If delivery is uncertain, check the computer before attempting another action. The test receiver only accepts `test_echo`; the test control appears only when advertised.
+
+## Advanced controls
+
+Use **Profiles** to save a layout by name or add a new version. The library keeps five earlier versions per name within an 8 MiB history budget. Select a previous version to preview before saving. **Replace icon pack** accepts a flat ZIP of up to 32 PNG or supported SVG files, 512 KiB per entry and 4 MiB total compressed or expanded. The normalized library is limited to 2 MiB. No files are extracted to disk.
+
+Create a second page in the page manager, then select it as a folder destination in Studio. Links track an anchor button rather than the page number. Navigate back with the page controls. A folder replaces the pad’s existing actions. The idle and active colors are independent.
+
+Set a tap sequence, then add an alternate sequence to switch between them after successful delivery. Press/release bindings replace tap gestures. A cancelled touch does not send a release; a press already delivered cannot be undone. Conditional steps skip unavailable or nonmatching host state. Repeats count toward both limits: 1–4 per step, 8 executions and 15 seconds of waits per gesture.

@@ -209,7 +209,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 }
             }
             if (tab == 3) {
-                StudioHostsPanel(repository.studio, profiles.keys) { candidate = it }
+                StudioHostsPanel(repository.studio, profiles.keys, deck) { candidate = it }
             }
             if (tab < 2) {
                 Text(stringResource(if (preview) R.string.studio_preview_hint else R.string.studio_edit_hint),

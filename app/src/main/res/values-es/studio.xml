@@ -1,4 +1,17 @@
 <resources>
+    <string name="studio_recording">Grabando</string>
+    <string name="studio_streaming">Transmitiendo</string>
+    <string name="studio_mixer">Mezclador por aplicación</string>
+    <string name="studio_diagnostics">Detalles de conexión</string>
+    <string name="studio_update_agent">Actualiza DeckBridge Agent a la versión 2.0.0 o posterior para usar Studio.</string>
+    <string name="studio_shared_revision">Revisión compartida: %1$s</string>
+    <string name="studio_propose">Proponer este perfil</string>
+    <string name="studio_send_review">Enviar para revisión</string>
+    <string name="studio_propose_details">¿Enviar «%1$s» a %2$s sobre la revisión %3$s? Se requiere aprobación en el equipo.</string>
+    <string name="studio_conflict">El perfil compartido cambió o hay otra propuesta pendiente. Revisa la última versión antes de volver a enviar.</string>
+    <string name="studio_pending">Pendiente de revisión en el equipo</string>
+    <string name="studio_accepted">Perfil aceptado en el equipo</string>
+    <string name="studio_declined">Perfil rechazado en el equipo</string>
     <string name="studio_active">Activo</string>
     <string name="studio_inactive">En reposo</string>
     <string name="studio_folder">Abrir carpeta</string>

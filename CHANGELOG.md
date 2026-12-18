@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [3.0.0] - Unreleased
+
+**Compatibility:** Use DeckBridge Agent 2.0.0 with Studio protocol v1. The APK uses the v2.0.1 signing key. For v2.0.0 or earlier, read the migration warning below before uninstalling.
+
+### Added
+
+- Studio editor with square grids, drag and drop, folders, gestures, toggle states, conditional sequences and bounded repeats.
+- Portable `.deckbridge` files, local layout history, image and icon packs, themes and a non-executing preview.
+- Pinned HTTPS connections, per-app profiles, live media controls, OBS scene selection, app mixer controls and profile proposals with desktop review.
+- Optional button vibration, adaptive settings and accessibility actions for knobs and double-tap bindings.
+
+### Fixed
+
+- Exclude Android bridge replies from PC discovery. Keep manual addresses and verify the saved LAN host after an explicit return from Studio.
+- Keep rejected actions separate from connection failures. Do not replay uncertain commands.
+
 ## [2.0.1] - 2026-12-17
 
 > [!WARNING]

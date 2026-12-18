@@ -44,7 +44,11 @@ internal fun StudioConnection.blockReason(action: JSONObject, platform: HostPlat
         "app_launch" -> action.optString("app_id") in status.apps
         "obs_hotkey" -> action.optString("id") in status.obs
         "volume_set" -> (action.opt("volume") as? Int) in 0..100
-        else -> true
+        "obs_scene" -> action.length() == 2 && status.obsState?.scenes?.contains(action.optString("scene")) == true
+        "mixer_set" -> action.length() == 3 && status.mixer.any { it.id == action.optString("id") } &&
+            ((action.opt("volume") as? Int) in 0..100 || action.opt("muted") is Boolean)
+        "media", "combo", "text", "key", "test_echo", "audio_output_select" -> true
+        else -> false
     }
     return if (allowed) null else Receipt.BLOCKED
 }
@@ -65,6 +69,7 @@ data class StudioConnection(
     val error: String? = null,
     val bindings: Map<String, String> = emptyMap(),
     val grants: Set<SequenceGrant> = emptySet(),
+    val proposedRevision: String? = null,
 )
 
 internal interface HostVault {
@@ -279,6 +284,18 @@ class StudioHosts internal constructor(
         return target.api.config(target.token).also { check(session === target) }
     }
 
+    suspend fun propose(host: StudioHost, revision: String?, bytes: ByteArray) {
+        val target = requireNotNull(session)
+        val status = requireNotNull(mutable.value.status)
+        require(host == target.api.host && "profile_sync" in status.capabilities)
+        if (revision != status.revision || status.proposal?.status == "pending") throw StudioHttpError(409)
+        val proposed = target.api.propose(target.token, revision, bytes)
+        if (session === target) {
+            mutable.update { it.copy(proposedRevision = proposed) }
+            refresh()
+        }
+    }
+
     override suspend fun dispatch(resolved: ResolvedAction): Result<Unit> {
         val body = LanActionJsonFactory.actionJsonOrNull(resolved)
             ?: return blocked()
@@ -303,7 +320,10 @@ class StudioHosts internal constructor(
         } catch (e: Exception) {
             receiptForFailure(e)
         }
-        if (session === target) mutable.update { it.copy(receipt = receipt) }
+        if (session === target) {
+            mutable.update { it.copy(receipt = receipt) }
+            if (receipt == Receipt.CONFIRMED && action.optString("type") in setOf("mixer_set", "obs_scene", "volume_set")) refresh()
+        }
         return if (receipt == Receipt.CONFIRMED) Result.success(Unit)
         else Result.failure(DeliveryFailure(receipt))
     }

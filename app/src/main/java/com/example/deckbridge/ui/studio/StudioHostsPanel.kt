@@ -13,6 +13,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -70,14 +75,20 @@ internal fun receiptLabel(receipt: Receipt) = stringResource(when (receipt) {
 })
 
 @Composable
-internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProfile: (DeckMultiPageSurface) -> Unit) {
+internal fun StudioHostsPanel(
+    studio: StudioHosts,
+    profiles: Set<String>,
+    draft: DeckMultiPageSurface,
+    onProfile: (DeckMultiPageSurface) -> Unit,
+) {
     val state by studio.connection.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var manual by remember { mutableStateOf("") }
     var invitation by remember { mutableStateOf<StudioInvitation?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var message by remember(state.selected) { mutableStateOf("") }
+    var proposal by remember(state.selected) { mutableStateOf<ProposalReview?>(null) }
     val error = stringResource(R.string.studio_host_error)
     fun perform(block: suspend () -> Unit) {
         if (busy) return
@@ -89,7 +100,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
             } catch (e: CancellationException) {
                 throw e
             } catch (e: StudioHttpError) {
-                message = "$error · HTTP ${e.code}"
+                message = if (e.code == 409) context.getString(R.string.studio_conflict) else "$error · HTTP ${e.code}"
             } catch (e: Exception) {
                 // URI and network exceptions can include invitation or credential material.
                 message = when {
@@ -114,7 +125,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
         if (uri != null) perform { invitation = StudioInvitation.parse(readQr(context, uri)) }
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
+    if (message.isNotBlank()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
     state.error?.let {
         Text(when (it) {
             "PROTOCOL" -> stringResource(R.string.studio_incompatible)
@@ -141,6 +152,15 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
     }
     state.status?.let { status ->
         Text("Android ${BuildConfig.VERSION_NAME} · Agent ${status.version ?: "—"} · ${status.agentOs} · Studio v1 · ${status.latencyMs} ms")
+        if (status.needsAgentUpdate) Text(stringResource(R.string.studio_update_agent), color = MaterialTheme.colorScheme.error)
+        if (status.capabilities.isNotEmpty()) {
+            var details by remember { mutableStateOf(false) }
+            StudioButton(R.string.studio_diagnostics) { details = !details }
+            if (details) {
+                Text(status.capabilities.sorted().joinToString(" · "))
+                Text("SHA-256: ${state.selected?.fingerprint.orEmpty()}")
+            }
+        }
         val playback = MediaIndicator.playback(status.playback)
         val sound = MediaIndicator.sound(status.muted)
         Text("${stringResource(R.string.studio_volume)}: ${status.volume?.let { "$it%" } ?: "—"} · ${playback?.let { stringResource(it.label) } ?: "—"}")
@@ -170,6 +190,7 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
                                     Modifier.size(22.dp).background(MediaIndicator.background, CircleShape).padding(2.dp),
                                     tint = media.tint)
                             }
+                            StudioNativeControls(status, busy) { action -> perform { studio.send(action) } }
                         },
                     )
                 }
@@ -210,6 +231,54 @@ internal fun StudioHostsPanel(studio: StudioHosts, profiles: Set<String>, onProf
                 else onProfile(withContext(Dispatchers.Default) { DeckPackage.decodeForAndroid(config) })
             }
         }
+        if ("profile_sync" in status.capabilities && state.selected != null) {
+            val reported = status.proposal
+            val current = state.proposedRevision
+            val result = when {
+                current != null && status.revision == current -> R.string.studio_accepted
+                current != null && reported?.revision != current -> R.string.studio_pending
+                reported?.status == "conflict" -> R.string.studio_conflict
+                reported?.status == "accepted" && reported.revision == status.revision -> R.string.studio_accepted
+                reported?.status == "rejected" -> R.string.studio_declined
+                reported?.status == "pending" -> R.string.studio_pending
+                else -> null
+            }
+            if (result != null) Text(stringResource(result), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(stringResource(R.string.studio_shared_revision, status.revision?.take(12) ?: "—"))
+            OutlinedButton(
+                enabled = !busy && reported?.status != "pending",
+                onClick = touchClick { proposal = ProposalReview(state.selected, status.revision, draft) },
+            ) { Text(stringResource(R.string.studio_propose)) }
+        }
+    }
+    proposal?.let { review ->
+        AlertDialog(
+            onDismissRequest = { proposal = null },
+            title = { Text(stringResource(R.string.studio_propose)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.studio_propose_details, review.deck.profileName, review.host.address,
+                        review.revision?.take(12) ?: "—"))
+                    Text(stringResource(R.string.studio_privacy))
+                }
+            },
+            confirmButton = {
+                ModalButtonTouches {
+                    Button(enabled = !busy, onClick = touchClick {
+                        proposal = null
+                        perform {
+                            val bytes = withContext(Dispatchers.Default) { DeckPackage.encode(review.deck) }
+                            studio.propose(review.host, review.revision, bytes)
+                        }
+                    }) { Text(stringResource(R.string.studio_send_review)) }
+                }
+            },
+            dismissButton = {
+                ModalButtonTouches {
+                    TextButton(onClick = touchClick { proposal = null }) { Text(stringResource(R.string.grid_edit_cancel)) }
+                }
+            },
+        )
     }
     HorizontalDivider()
     OutlinedTextField(

@@ -1,4 +1,17 @@
 <resources>
+    <string name="studio_recording">Recording</string>
+    <string name="studio_streaming">Streaming</string>
+    <string name="studio_mixer">App mixer</string>
+    <string name="studio_diagnostics">Connection details</string>
+    <string name="studio_update_agent">Update DeckBridge Agent to 2.0.0 or later for Studio features.</string>
+    <string name="studio_shared_revision">Shared revision: %1$s</string>
+    <string name="studio_propose">Propose this profile</string>
+    <string name="studio_send_review">Send for review</string>
+    <string name="studio_propose_details">Send “%1$s” to %2$s based on revision %3$s? Someone must approve it on the computer.</string>
+    <string name="studio_conflict">The shared profile changed or another proposal is pending. Review the latest version before sending again.</string>
+    <string name="studio_pending">Awaiting review on the computer</string>
+    <string name="studio_accepted">Profile accepted on the computer</string>
+    <string name="studio_declined">Profile declined on the computer</string>
     <string name="studio_active">Active</string>
     <string name="studio_inactive">Idle</string>
     <string name="studio_folder">Open folder</string>

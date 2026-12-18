@@ -67,6 +67,12 @@ internal class PinnedTrust(private val host: StudioHost) : X509TrustManager {
     }
 }
 
+data class MixerChannel(val id: String, val label: String, val volume: Int, val muted: Boolean)
+data class ObsSnapshot(val scene: String?, val scenes: List<String>, val recording: Boolean?, val streaming: Boolean?)
+data class ConfigProposal(val revision: String, val status: String)
+
+private val revisionPattern = Regex("[0-9a-f]{64}")
+
 data class StudioStatus(
     val agentOs: String,
     val latencyMs: Long,
@@ -78,7 +84,14 @@ data class StudioStatus(
     val version: String?,
     val apps: Map<String, String>,
     val obs: Map<String, String>,
+    val obsState: ObsSnapshot? = null,
+    val mixer: List<MixerChannel> = emptyList(),
+    val revision: String? = null,
+    val proposal: ConfigProposal? = null,
 ) {
+    val needsAgentUpdate: Boolean
+        get() = version?.removePrefix("v")?.substringBefore('.')?.toIntOrNull()?.let { it < 2 } == true
+
     companion object {
         fun parse(body: JSONObject, host: StudioHost, latency: Long): StudioStatus {
             if (body.opt("protocol") != 1) throw StudioProtocolError()
@@ -95,6 +108,28 @@ data class StudioStatus(
                     id to item.getString("label").take(100)
                 }
             }
+            val obs = body.optJSONObject("obs")?.takeIf { it.opt("connected") == true }?.let { state ->
+                val scenes = state.getJSONArray("scenes")
+                require(scenes.length() <= 256)
+                ObsSnapshot(state.opt("scene") as? String, List(scenes.length()) { index ->
+                    (scenes.get(index) as String).also { require(it.length in 1..256) }
+                }.distinct(), state.opt("recording") as? Boolean, state.opt("streaming") as? Boolean)
+            }
+            val mixer = body.optJSONArray("mixer")?.let { channels ->
+                require(channels.length() <= 128)
+                List(channels.length()) { index ->
+                    val channel = channels.getJSONObject(index)
+                    MixerChannel((channel.get("id") as String).also { require(it.length in 1..256) },
+                        (channel.get("label") as String).take(100), (channel.get("volume") as Int).also { require(it in 0..100) },
+                        channel.get("muted") as Boolean)
+                }.also { list -> require(list.distinctBy { it.id }.size == list.size) }
+            }.orEmpty()
+            val revision = if (body.isNull("config_revision")) null else
+                (body.get("config_revision") as String).also { require(revisionPattern.matches(it)) }
+            val proposal = body.optJSONObject("config_proposal")?.let { item ->
+                ConfigProposal(item.getString("revision").also { require(revisionPattern.matches(it)) },
+                    item.getString("status").also { require(it in setOf("pending", "accepted", "rejected", "conflict")) })
+            }
             return StudioStatus(
                 body.getString("agent_os").also { require(it == "windows" || it == "darwin") },
                 latency, supported, (body.opt("volume") as? Int)?.takeIf { it in 0..100 },
@@ -102,6 +137,7 @@ data class StudioStatus(
                 (body.opt("playback") as? String)?.takeIf { it in setOf("playing", "paused", "stopped") },
                 (body.opt("active_app") as? String)?.takeIf { "active_app" in supported && it.isNotBlank() },
                 body.opt("agent_version") as? String, entries("apps"), entries("obs_hotkeys"),
+                obs, mixer, revision, proposal,
             )
         }
     }
@@ -134,9 +170,15 @@ internal class StudioTransport(val host: StudioHost) {
                 })
             }
             client.newCall(request.build()).execute().use {
-                if (path == "config" && it.code == 204) return@withContext null
-                if (it.code != 200) throw StudioHttpError(it.code)
-                DeckPackage.read(requireNotNull(it.body).byteStream(), if (path == "config") DeckPackage.LIMIT else 65536)
+                val fetching = path == "config" && json == null
+                if (fetching && it.code == 204) return@withContext null
+                val expected = if (path == "config" && json != null) 202 else 200
+                if (it.code != expected) throw StudioHttpError(it.code)
+                val bytes = DeckPackage.read(requireNotNull(it.body).byteStream(), if (fetching) DeckPackage.LIMIT else 65536)
+                if (fetching) it.header("ETag")?.let { tag ->
+                    require(tag == "\"${bytes.toByteString().sha256().hex()}\"")
+                }
+                bytes
             }
         }
 
@@ -155,6 +197,17 @@ internal class StudioTransport(val host: StudioHost) {
     }
 
     suspend fun config(token: String) = request("config", token)
+
+    suspend fun propose(token: String, revision: String?, bytes: ByteArray): String {
+        require(revision == null || revisionPattern.matches(revision))
+        val profile = withContext(Dispatchers.Default) {
+            JSONObject(String(DeckPackage.encode(DeckPackage.decode(bytes)), Charsets.UTF_8))
+        }
+        val payload = JSONObject().put("base_revision", revision ?: JSONObject.NULL).put("profile", profile)
+        val reply = JSONObject(String(requireNotNull(request("config", token, payload)), Charsets.UTF_8))
+        require(reply.get("ok") == true && reply.get("pending") == true)
+        return reply.getString("revision").also { require(revisionPattern.matches(it)) }
+    }
 
     suspend fun action(token: String, action: JSONObject) {
         val id = UUID.randomUUID().toString()
