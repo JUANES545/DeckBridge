@@ -14,7 +14,7 @@ For release signing with Gradle, follow [`keystore.properties.example`](../keyst
 
 ## Action delivery
 
-`DeckBridgeApplication` wires the Windows and Mac clients independently. `DeckBridgeRepositoryImpl` stores layouts and host preferences in DataStore. `PlatformActionResolver` translates a pad or knob action for the selected computer. `HostDeliveryRouter` selects LAN delivery or the optional Mac bridge.
+`DeckBridgeApplication` wires the Windows and Mac clients independently. `DeckBridgeRepositoryImpl` stores layouts and legacy host preferences in DataStore. `PlatformActionResolver` translates a pad or knob action for the selected computer. `StudioHosts` handles [Studio v1](studio.md) over pinned HTTPS. Only the explicitly selected standard route uses `HostDeliveryRouter` for classic LAN or the Mac bridge.
 
 On a trusted LAN, discovery uses UDP port `8766`. The [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#readme) listens for HTTP health checks, pairing and actions on port `8765` by default. Pairing authenticates the phone but does not encrypt HTTP traffic. Keep these ports off the public internet.
 

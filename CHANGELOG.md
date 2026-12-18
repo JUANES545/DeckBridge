@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
-## [3.0.0] - Unreleased
+## [3.0.0] - 2026-12-17
 
-**Compatibility:** Use DeckBridge Agent 2.0.0 with Studio protocol v1. The APK uses the v2.0.1 signing key. For v2.0.0 or earlier, read the migration warning below before uninstalling.
+**Compatibility:** Android 3.0.0 (code 15) uses Studio protocol v1 with [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0). The desktop agent starts offline. Enable Studio and pair separately from classic LAN. Install over v2.0.1 without uninstalling. For v2.0.0 or earlier, read the migration warning below first.
 
 ### Added
 
