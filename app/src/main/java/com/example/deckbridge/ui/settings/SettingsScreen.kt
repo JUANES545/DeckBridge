@@ -106,7 +106,7 @@ fun SettingsScreen(
     onUpdate: () -> Unit,
     onPermission: () -> Unit,
     onInstall: (android.net.Uri) -> Unit,
-    onDismissUpdate: () -> Unit,
+    onDismissUpdate: (UpdateState) -> Unit,
     onNavigateBack: () -> Unit,
     onOpenAddAnotherHost: () -> Unit,
     onRefreshKeyboards: () -> Unit,

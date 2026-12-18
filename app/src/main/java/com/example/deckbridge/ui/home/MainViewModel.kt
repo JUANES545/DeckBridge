@@ -31,7 +31,7 @@ class MainViewModel(
         updateManager.openInstallPermissionSettings(context)
     }
     fun onInstallTapped(context: Context, uri: Uri) = updateManager.launchInstall(context, uri)
-    fun onUpdateDismissed() = updateManager.dismiss()
+    fun onUpdateDismissed(expected: UpdateState) = updateManager.dismiss(expected)
 
     fun onDeckButtonTapped(buttonId: String) {
         repository.triggerDeckButton(buttonId, ButtonTriggerSource.TOUCH)

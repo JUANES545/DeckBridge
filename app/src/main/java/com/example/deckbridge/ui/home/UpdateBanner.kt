@@ -57,7 +57,7 @@ fun UpdateBanner(
     onUpdate: () -> Unit,
     onPermission: () -> Unit,
     onInstall: (Uri) -> Unit,
-    onDismiss: () -> Unit,
+    onDismiss: (UpdateState) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Resolve per-state visuals
@@ -104,7 +104,7 @@ fun UpdateBanner(
                 stringResource(R.string.update_preparing)
             ctaLabel   = stringResource(R.string.update_cancel)
             ctaColor   = ColorAmber
-            ctaAction  = onDismiss
+            ctaAction  = { onDismiss(updateState) }
             progress   = updateState.progress
         }
         is UpdateState.ReadyToInstall -> {
@@ -190,7 +190,7 @@ fun UpdateBanner(
 
             // Dismiss
             if (updateState !is UpdateState.Downloading) IconButton(
-                onClick  = touchClick(onDismiss),
+                onClick  = touchClick { onDismiss(updateState) },
                 modifier = Modifier.size(48.dp),
             ) {
                 Icon(

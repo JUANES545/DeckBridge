@@ -34,6 +34,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     private val session = UpdateSession()
     val state = session.state
     private val prefs = appContext.getSharedPreferences("deckbridge_update", Context.MODE_PRIVATE)
+    private val cache = UpdateCache(appContext.cacheDir)
     private val http = OkHttpClient.Builder().followSslRedirects(false).retryOnConnectionFailure(false)
         .callTimeout(15, TimeUnit.SECONDS).build()
     private val client = http.newBuilder().readTimeout(25, TimeUnit.SECONDS).callTimeout(5, TimeUnit.MINUTES).build()
@@ -55,7 +56,15 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
         val pendingUrl = prefs.getString(PENDING_URL, null)
         scope.launch {
             try {
-                val problem = withContext(Dispatchers.IO) { retireLegacyDownload() }
+                val problem = withContext(Dispatchers.IO) {
+                    val legacy = retireLegacyDownload()
+                    val verified = prefs.getString(VERIFIED_VERSION, "").orEmpty()
+                    if (versionPattern.matches(verified) && !isNewerVersion(verified, BuildConfig.VERSION_NAME)) {
+                        cache.removeObsolete(prefs.getString(VERIFIED_SHA, null), null)
+                        prefs.edit().remove(VERIFIED_VERSION).remove(VERIFIED_SHA).apply()
+                    }
+                    legacy
+                }
                 val info = withContext(Dispatchers.IO) {
                     val req = Request.Builder()
                         .url("https://api.github.com/repos/JUANES545/DeckBridge/releases/latest")
@@ -63,13 +72,25 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                         .build()
                     http.newCall(req).execute().use { response ->
                         if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-                        releaseInfo(requireNotNull(response.body).string(), BuildConfig.VERSION_NAME)
+                        val body = requireNotNull(response.body).string()
+                        val update = releaseInfo(body, BuildConfig.VERSION_NAME)
+                        // The first private-cache build saved only the URL, not the verified digest.
+                        if (update == null && pendingUrl != null && validAsset(BuildConfig.VERSION_NAME, pendingUrl)) {
+                            val asset = JSONObject(body).getJSONArray("assets")
+                            for (i in 0 until asset.length()) {
+                                val entry = asset.getJSONObject(i)
+                                if (entry.optString("browser_download_url") == pendingUrl) {
+                                    cache.removeObsolete(entry.optString("digest").removePrefix("sha256:"), null)
+                                }
+                            }
+                        }
+                        update
                     }
                 }
                 session.finishCheck(info, dismissed)
                 if (info != null && info.apkDownloadUrl == pendingUrl && state.value is UpdateState.Available) {
                     session.restore(info, canInstall(), problem)
-                    if (apk(info).isFile && session.requestDownload(canInstall()) != null) {
+                    if (cache.apk(info).isFile && session.requestDownload(canInstall()) != null) {
                         transfer(info, cacheOnly = true)
                     }
                 }
@@ -83,14 +104,15 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     }
 
     @MainThread
-    fun dismiss() {
-        val info = state.value.infoOrNull ?: return
-        if (state.value is UpdateState.Downloading) {
+    fun dismiss(expected: UpdateState) {
+        if (expected is UpdateState.Downloading) {
+            if (!session.cancelDownload(expected)) return
             call?.cancel()
             transferJob?.cancel()
-            session.cancelDownload()
             return
         }
+        if (state.value != expected) return
+        val info = expected.infoOrNull ?: return
         prefs.edit().putString(DISMISSED, info.latestVersion).apply()
         session.dismiss()
     }
@@ -120,7 +142,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
     fun launchInstall(context: Context, apkUri: Uri) {
         val ready = state.value as? UpdateState.ReadyToInstall ?: return
         if (ready.apkUri != apkUri) return
-        if (!apk(ready.info).isFile) {
+        if (!cache.apk(ready.info).isFile) {
             session.restore(ready.info, canInstall(), UpdateProblem.DOWNLOAD)
             return
         }
@@ -144,9 +166,8 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
         }
     }
 
-    private fun apk(info: UpdateInfo) = File(appContext.cacheDir, "verified-updates/${info.sha256}.apk")
-
     private fun transfer(info: UpdateInfo, cacheOnly: Boolean) {
+        val downloading = state.value as? UpdateState.Downloading ?: return
         val previous = transferJob
         transferJob = scope.launch {
             // Even a cancelled retry waits for the previous writer to close and delete its partial file.
@@ -157,9 +178,9 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
             call = active
             try {
                 val uri = withContext(Dispatchers.IO) {
-                    val file = apk(info)
+                    val file = cache.apk(info)
                     if (cacheOnly) {
-                        file.inputStream().use { info.copyVerified(it, null) { ensureActive() } }
+                        cache.verify(info) { ensureActive() }
                     } else {
                         val part = File(appContext.cacheDir, "deckbridge-update.part")
                         try {
@@ -170,7 +191,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                                         info.copyVerified(input, output) { progress ->
                                             ensureActive()
                                             launch(Dispatchers.Main.immediate) {
-                                                session.downloadChanged(UpdateState.Downloading(info, progress))
+                                                session.downloadChanged(downloading, downloading.copy(progress = progress))
                                             }
                                         }
                                     }
@@ -184,9 +205,12 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                             if (part.exists() && !part.delete()) DeckBridgeLog.state("update: cannot remove partial file")
                         }
                     }
+                    cache.removeObsolete(prefs.getString(VERIFIED_SHA, null), info.sha256)
+                    prefs.edit().putString(VERIFIED_SHA, info.sha256)
+                        .putString(VERIFIED_VERSION, info.latestVersion).apply()
                     FileProvider.getUriForFile(appContext, "${appContext.packageName}.profiles", file)
                 }
-                session.downloadChanged(UpdateState.ReadyToInstall(info, uri).afterPermissionCheck(canInstall()))
+                session.downloadChanged(downloading, UpdateState.ReadyToInstall(info, uri).afterPermissionCheck(canInstall()))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -198,7 +222,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                     is UnknownHostException, is ConnectException -> UpdateProblem.NETWORK
                     else -> UpdateProblem.DOWNLOAD
                 }
-                session.downloadChanged(UpdateState.Available(info, problem))
+                session.downloadChanged(downloading, UpdateState.Available(info, problem))
             } finally {
                 call = null
             }
@@ -243,6 +267,8 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
         private const val DOWNLOAD_ID = "download_id"
         private const val PENDING_VERSION = "pending_version"
         private const val PENDING_URL = "pending_url"
+        private const val VERIFIED_SHA = "verified_sha256"
+        private const val VERIFIED_VERSION = "verified_version"
         private const val RELEASES = "https://github.com/JUANES545/DeckBridge/releases/"
         private const val APK_TYPE = "application/vnd.android.package-archive"
         private val versionPattern = Regex("""\d+\.\d+\.\d+""")

@@ -135,7 +135,7 @@ fun HomeScreen(
     onUpdateTapped: () -> Unit = {},
     onUpdatePermissionTapped: () -> Unit = {},
     onInstallTapped: (android.net.Uri) -> Unit = {},
-    onUpdateDismissed: () -> Unit = {},
+    onUpdateDismissed: (UpdateState) -> Unit = {},
     onSetActivePage: (Int) -> Unit = {},
     onAddPage: () -> Unit = {},
     onDuplicatePage: () -> Unit = {},

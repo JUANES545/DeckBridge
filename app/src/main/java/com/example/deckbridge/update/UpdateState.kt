@@ -14,7 +14,7 @@ sealed class UpdateState {
     data class Available(val info: UpdateInfo, val problem: UpdateProblem? = null) : UpdateState()
     data class NeedsPermission(val info: UpdateInfo, val apkUri: Uri? = null, val settingsFailed: Boolean = false) : UpdateState()
     /** [progress] in 0..1, or -1f while size is unknown. */
-    data class Downloading(val info: UpdateInfo, val progress: Float) : UpdateState()
+    data class Downloading(val info: UpdateInfo, val progress: Float, val attempt: Long) : UpdateState()
     data class ReadyToInstall(val info: UpdateInfo, val apkUri: Uri, val installFailed: Boolean = false) : UpdateState()
     object Dismissed : UpdateState()
 }
@@ -40,6 +40,7 @@ internal class UpdateSession {
     val state: StateFlow<UpdateState> = mutable
     private var externalScreenOpen = false
     private var manualCheck = false
+    private var attempt = 0L
 
     fun beginCheck(manual: Boolean): Boolean {
         if (mutable.value.infoOrNull != null) return false
@@ -71,9 +72,11 @@ internal class UpdateSession {
         }
     }
 
-    fun cancelDownload() {
-        val current = mutable.value as? UpdateState.Downloading ?: return
+    fun cancelDownload(expected: UpdateState.Downloading): Boolean {
+        val current = mutable.value as? UpdateState.Downloading ?: return false
+        if (expected.attempt != current.attempt) return false
         mutable.value = UpdateState.Available(current.info, UpdateProblem.CANCELLED)
+        return true
     }
 
     fun dismiss() {
@@ -91,7 +94,7 @@ internal class UpdateSession {
             mutable.value = UpdateState.NeedsPermission(current.info)
             return null
         }
-        mutable.value = UpdateState.Downloading(current.info, -1f)
+        mutable.value = UpdateState.Downloading(current.info, -1f, ++attempt)
         return current.info
     }
 
@@ -103,8 +106,9 @@ internal class UpdateSession {
         return true
     }
 
-    fun downloadChanged(next: UpdateState) {
-        if (mutable.value is UpdateState.Downloading) mutable.value = next
+    fun downloadChanged(expected: UpdateState.Downloading, next: UpdateState) {
+        val current = mutable.value as? UpdateState.Downloading ?: return
+        if (current.attempt == expected.attempt) mutable.value = next
     }
 
     fun launchFailed() {
