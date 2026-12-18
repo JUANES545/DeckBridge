@@ -48,7 +48,7 @@ interface DeckBridgeRepository {
     fun markSkipInitialPcConnect(skip: Boolean = true)
 
     /**
-     * UDP multi-reply scan for LAN agents (UI list). Independent of [refreshLanDiscoveryOnForeground] single pick.
+     * UDP multi-reply scan for LAN agents (UI list). Independent of foreground health checks.
      */
     val lanAgentListScanState: StateFlow<LanAgentListScanState>
 
@@ -158,11 +158,8 @@ interface DeckBridgeRepository {
     /** Sets the Mac slot's delivery channel (LAN or MAC_BRIDGE). */
     fun setMacSlotChannel(channel: HostDeliveryChannel)
 
-    /**
-     * When delivery is LAN: UDP discovery for the PC agent, then `/health`.
-     * Debounced; call from [android.app.Activity.onResume] so reopening the app re-syncs after DHCP changes.
-     */
-    fun refreshLanDiscoveryOnForeground()
+    /** Observe the active paired LAN endpoint only while the activity is visible. */
+    fun setLanForeground(visible: Boolean)
 
     /** Starts the guided hardware calibration wizard (foreground + physical device). */
     fun startHardwareCalibration()

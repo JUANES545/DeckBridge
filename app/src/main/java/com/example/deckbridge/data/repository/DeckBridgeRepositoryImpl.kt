@@ -126,6 +126,9 @@ import com.example.deckbridge.lan.LanCircuitBreaker
 import com.example.deckbridge.lan.LanTransportDispatcher
 import com.example.deckbridge.lan.LanDiscovery
 import com.example.deckbridge.lan.LanHealthResult
+import com.example.deckbridge.lan.LanWatchTarget
+import com.example.deckbridge.lan.watchLanHealth
+import com.example.deckbridge.lan.watchTarget
 import com.example.deckbridge.lan.LanHostClient
 import com.example.deckbridge.lan.LanPairingSessionCreated
 import com.example.deckbridge.lan.LanPairingSessionStatus
@@ -237,8 +240,9 @@ class DeckBridgeRepositoryImpl(
     private var macBridgeStateJob: Job? = null
     private var keyboardBatteryJob: Job? = null
     private var keepKeyboardAliveJob: Job? = null
-    private var winHealthRetryJob: Job? = null
-    private var macHealthRetryJob: Job? = null
+    private val lanForeground = MutableStateFlow(false)
+    private val winHealthLock = Mutex()
+    private val macHealthLock = Mutex()
     private var actionFailedClearJob: Job? = null
     private var macBridgeDropClearJob: Job? = null
 
@@ -277,7 +281,17 @@ class DeckBridgeRepositoryImpl(
 
     init {
         externalScope.launch {
+            val targets = combine(lanForeground, studio.connection, _appState) { visible, connection, state ->
+                state.activeSlot.watchTarget(visible, connection.route, state.hostPlatform.normalizeForLanPersistence())
+            }
+            watchLanHealth(targets) { target ->
+                runLanHealthProbeForPlatform(target.platform, target)
+                _appState.value.activeSlot.healthOk == true
+            }
+        }
+        externalScope.launch {
             studio.connection.collect { connection ->
+                if (connection.route != StudioRoute.STANDARD) lanForegroundDiscoveryJob?.cancel()
                 _appState.update { it.copy(studioConnection = connection) }
             }
         }
@@ -350,7 +364,7 @@ class DeckBridgeRepositoryImpl(
             applyMultiPageSurfaceToAppState(surface)
             bootstrapLanSettings()
             bootstrapAnimatedBackground()
-            attemptLanUdpDiscoveryAndHealth()
+            if (!lanForeground.value) attemptLanUdpDiscoveryAndHealth()
             scheduleHostAndTransportRefresh()
         }
 
@@ -1332,7 +1346,7 @@ class DeckBridgeRepositoryImpl(
         }
         if (client.pairToken != null) return
         val discovered = LanDiscovery.tryDiscover(app, client.port, macBridgeServer.localWifiIp()) ?: return
-        if (client.host.isNotBlank() || client.pairToken != null ||
+        if (studio.connection.value.route != StudioRoute.STANDARD || client.host.isNotBlank() || client.pairToken != null ||
             dataStore.readLanHostForPlatform(plat).isNotBlank()
         ) return
         val ip = discovered.address
@@ -1356,13 +1370,10 @@ class DeckBridgeRepositoryImpl(
         clientForPlatform(p).setPairToken(null)
         _skipInitialPcConnect.value = false
         _appState.updateSlotForPlatform(p) {
-            copy(pairActive = false, pairTokenValid = null, trustOk = false, healthOk = true, healthDetail = userMessage)
+            copy(pairActive = false, pairTokenValid = null, trustOk = false, healthOk = true, healthRetrying = false, healthDetail = userMessage)
         }
         DeckBridgeLog.lan("LAN trust invalidated slot=$p — token cleared, connect gate reset: $userMessage")
     }
-
-    private fun onLanHealthFailed(platform: HostPlatform) = startLanHealthRetryLoop(platform)
-    private fun onLanHealthRecovered(platform: HostPlatform) = cancelLanHealthRetryLoop(platform)
 
     private suspend fun applyLanHealthSuccess(result: LanHealthResult, platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
@@ -1370,14 +1381,12 @@ class DeckBridgeRepositoryImpl(
         if (result.pairTokenValid == false && persisted) {
             DeckBridgeLog.lan("LAN /health: pair_token_valid=false with persisted token slot=$p → clearing trust")
             invalidateLanLinkTrustAndResetGate(app.getString(R.string.lan_trust_invalid_summary), p)
-            onLanHealthRecovered(p)
             return
         }
-        // The retry job may itself be reporting success. Cancel only after suspending reads.
-        onLanHealthRecovered(p)
         _appState.updateSlotForPlatform(p) {
             copy(
                 healthOk = true,
+                healthRetrying = false,
                 healthDetail = null,
                 pairActive = persisted,
                 pairTokenValid = result.pairTokenValid,
@@ -1392,26 +1401,44 @@ class DeckBridgeRepositoryImpl(
     private fun applyLanHealthFailure(result: LanHealthResult, platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
         _appState.updateSlotForPlatform(p) {
-            copy(healthOk = false, healthDetail = result.detail, pairTokenValid = null)
+            copy(healthOk = false, healthDetail = result.detail, pairTokenValid = null,
+                healthRetrying = currentWatchTarget()?.platform == p)
         }
         DeckBridgeLog.lan("LAN health FAIL slot=$p ${result.detail} url=${clientForPlatform(p).baseUrlOrNull() ?: "—"}")
         val breaker = circuitBreakerForPlatform(p)
         if (result.transportFailure) {
             breaker.recordFailure()
-            onLanHealthFailed(p)
         } else {
             breaker.recordSuccess()
-            cancelLanHealthRetryLoop(p)
         }
     }
 
-    private suspend fun runLanHealthProbeForPlatform(platform: HostPlatform) {
+    private fun currentWatchTarget() = _appState.value.activeSlot.watchTarget(
+        lanForeground.value, studio.connection.value.route, lanPlatformForEndpoints(),
+    )
+
+    private suspend fun runLanHealthProbeForPlatform(platform: HostPlatform, watch: LanWatchTarget? = null) {
         val p = platform.normalizeForLanPersistence()
+        val lock = if (p == HostPlatform.MAC) macHealthLock else winHealthLock
+        if (watch != null && lock.isLocked) return
+        lock.withLock {
+            if (watch != null && (currentWatchTarget() != watch || clientForPlatform(p).pairToken == null)) return
+            probeLanSlot(p, watch)
+        }
+    }
+
+    private suspend fun probeLanSlot(p: HostPlatform, watch: LanWatchTarget?) {
         val client = clientForPlatform(p)
         val target = client.baseUrlOrNull() ?: return
+        val token = client.pairToken
         val cb = circuitBreakerForPlatform(p)
         val result = client.getHealthDetailed()
-        if (client.baseUrlOrNull() != target) return
+        if (client.baseUrlOrNull() != target || client.pairToken != token) return
+        if (watch != null && currentWatchTarget() != watch) return
+        if (!result.httpOk && result.pairTokenValid == false && token != null) {
+            invalidateLanLinkTrustAndResetGate(app.getString(R.string.lan_trust_invalid_summary), p)
+            return
+        }
         if (result.androidBridge) {
             if (client.pairToken == null) {
                 dataStore.writeLanHostForPlatform(p, "")
@@ -1421,7 +1448,6 @@ class DeckBridgeRepositoryImpl(
                     copy(host = "", port = LanHostClient.DEFAULT_PORT, healthOk = null, healthDetail = null)
                 }
             }
-            cancelLanHealthRetryLoop(p)
             return
         }
         if (result.httpOk) {
@@ -1429,7 +1455,7 @@ class DeckBridgeRepositoryImpl(
             applyLanHealthSuccess(result, p)
             return
         }
-        if (result.transportFailure && EmulatorDetector.isProbablyEmulator() && client.host != "10.0.2.2") {
+        if (watch == null && token == null && result.transportFailure && EmulatorDetector.isProbablyEmulator() && client.host != "10.0.2.2") {
             val savedHost = client.host
             val savedPort = client.port
             client.updateEndpoint("10.0.2.2", savedPort)
@@ -1455,66 +1481,6 @@ class DeckBridgeRepositoryImpl(
     // Keep old name as alias for active slot (many callers)
     private suspend fun runLanHealthProbeWithEmulatorFallback() =
         runLanHealthProbeForPlatform(lanPlatformForEndpoints())
-
-    /**
-     * Per-platform exponential backoff retry loop after a failed health probe.
-     * Retries at 3 s, 8 s, 20 s, 45 s (total ≈ 76 s) and then stops.
-     */
-    private fun startLanHealthRetryLoop(platform: HostPlatform) {
-        val p = platform.normalizeForLanPersistence()
-        val jobIsActive = when (p) {
-            HostPlatform.MAC -> macHealthRetryJob?.isActive == true
-            else -> winHealthRetryJob?.isActive == true
-        }
-        if (jobIsActive) return
-        val delaysMs = longArrayOf(3_000, 8_000, 20_000, 45_000)
-        val job = externalScope.launch {
-            _appState.updateSlotForPlatform(p) { copy(healthRetrying = true) }
-            DeckBridgeLog.lan("LAN health retry loop started slot=$p (${delaysMs.size} attempts)")
-            for ((attempt, delayMs) in delaysMs.withIndex()) {
-                delay(delayMs)
-                if (studio.connection.value.route != StudioRoute.STANDARD) break
-                val slotHealthOk = _appState.value.let {
-                    if (p == HostPlatform.MAC) it.macSlot.healthOk else it.windowsSlot.healthOk
-                }
-                if (slotHealthOk == true) break
-                DeckBridgeLog.lan("LAN health retry slot=$p attempt=${attempt + 1} delayWas=${delayMs}ms")
-                runLanHealthProbeForPlatform(p)
-                val slotHealthOkAfter = _appState.value.let {
-                    if (p == HostPlatform.MAC) it.macSlot.healthOk else it.windowsSlot.healthOk
-                }
-                if (slotHealthOkAfter == true) {
-                    DeckBridgeLog.lan("LAN health retry recovered slot=$p attempt ${attempt + 1}")
-                    break
-                }
-            }
-            _appState.updateSlotForPlatform(p) { copy(healthRetrying = false) }
-            when (p) {
-                HostPlatform.MAC -> macHealthRetryJob = null
-                else -> winHealthRetryJob = null
-            }
-            if (p == HostPlatform.MAC) {
-                // MacBridgeServer is always running — Mac agent will auto-reconnect.
-                DeckBridgeLog.state(
-                    "connection-watchdog: LAN retries exhausted on Mac slot · " +
-                        "MacBridgeServer running=${macBridgeServer.isRunning} — Mac agent can reconnect via ADB/WiFi"
-                )
-            }
-        }
-        when (p) {
-            HostPlatform.MAC -> macHealthRetryJob = job
-            else -> winHealthRetryJob = job
-        }
-    }
-
-    private fun cancelLanHealthRetryLoop(platform: HostPlatform) {
-        val p = platform.normalizeForLanPersistence()
-        when (p) {
-            HostPlatform.MAC -> { macHealthRetryJob?.cancel(); macHealthRetryJob = null }
-            else -> { winHealthRetryJob?.cancel(); winHealthRetryJob = null }
-        }
-        _appState.updateSlotForPlatform(p) { copy(healthRetrying = false) }
-    }
 
     override fun setHostDeliveryChannel(channel: HostDeliveryChannel, skipLanDiscovery: Boolean) {
         externalScope.launch {
@@ -1564,7 +1530,6 @@ class DeckBridgeRepositoryImpl(
             val prevHost = dataStore.readLanHostForPlatform(p).trim()
             val prevPort = dataStore.readLanPortForPlatform(p)
             if (prevHost != host.trim() || prevPort != portClamped) {
-                cancelLanHealthRetryLoop(p)
                 circuitBreakerForPlatform(p).recordSuccess()
                 dataStore.writeLanPairTokenForPlatform(p, null)
                 clientForPlatform(p).setPairToken(null)
@@ -1771,15 +1736,17 @@ class DeckBridgeRepositoryImpl(
 
     override fun testLanHealthForPlatform(platform: HostPlatform) {
         val p = platform.normalizeForLanPersistence()
-        cancelLanHealthRetryLoop(p)
         externalScope.launch {
             runLanHealthProbeForPlatform(p)
             DeckBridgeLog.lan("manual health probe slot=$p finished ok=${if (p == HostPlatform.MAC) _appState.value.macSlot.healthOk else _appState.value.windowsSlot.healthOk}")
         }
     }
 
-    override fun refreshLanDiscoveryOnForeground() {
+    override fun setLanForeground(visible: Boolean) {
+        if (lanForeground.value == visible) return
+        lanForeground.value = visible
         lanForegroundDiscoveryJob?.cancel()
+        if (!visible) return
         lanForegroundDiscoveryJob = externalScope.launch {
             delay(LAN_FOREGROUND_DISCOVERY_DEBOUNCE_MS)
             if (studio.connection.value.route != StudioRoute.STANDARD) return@launch

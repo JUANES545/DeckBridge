@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
         DeckBridgeService.stop(this)
         appRepository().studio.foreground(true)
         appRepository().refreshAttachedKeyboards()
-        appRepository().refreshLanDiscoveryOnForeground()
+        appRepository().setLanForeground(true)
     }
 
     override fun onStop() {
@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
         // to avoid the startForegroundService race condition on Samsung Exynos devices.
         if (!isChangingConfigurations) {
             appRepository().studio.foreground(false)
+            appRepository().setLanForeground(false)
             (application as DeckBridgeApplication).isMainActivityForeground = false
             DeckBridgeService.start(this)
         }

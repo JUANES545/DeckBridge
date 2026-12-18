@@ -79,13 +79,18 @@ class LanHostClient {
         pairToken?.let { header(HEADER_PAIR_TOKEN, it) }
     }
 
+    private val healthHttp = http.newBuilder()
+        .retryOnConnectionFailure(false).followRedirects(false)
+        .callTimeout(5, TimeUnit.SECONDS).build()
+
     suspend fun getHealthDetailed(): LanHealthResult = withContext(Dispatchers.IO) {
         val base = baseUrlOrNull() ?: return@withContext LanHealthResult(false, "No host configured", null)
         runCatching {
             val req = Request.Builder().url("$base/health").get().addPairAuth().build()
-            http.newCall(req).execute().use { resp ->
+            healthHttp.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
-                    return@withContext LanHealthResult(false, "HTTP ${resp.code}", null)
+                    val rejected = req.header(HEADER_PAIR_TOKEN) != null && resp.code in listOf(401, 403)
+                    return@withContext LanHealthResult(false, "HTTP ${resp.code}", if (rejected) false else null)
                 }
                 val body = resp.body?.string().orEmpty()
                 val root = runCatching { JSONObject(body) }.getOrNull()

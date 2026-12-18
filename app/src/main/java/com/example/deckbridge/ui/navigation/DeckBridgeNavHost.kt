@@ -180,24 +180,24 @@ fun DeckBridgeNavHost(
             SettingsTheme {
                 StudioScreen(repository, onBack = { navController.popBackStack() })
             }
-            composable(DeckBridgeDestinations.STUDIO_HOSTS) {
-                SettingsTheme {
-                    StudioScreen(repository, onBack = { navController.popBackStack() }, openHosts = true)
+        }
+        composable(DeckBridgeDestinations.STUDIO_HOSTS) {
+            SettingsTheme {
+                StudioScreen(repository, onBack = { navController.popBackStack() }, openHosts = true)
+            }
+        }
+        composable(DeckBridgeDestinations.GUIDE) {
+            fun open(route: String) {
+                navController.navigate(route) {
+                    popUpTo(DeckBridgeDestinations.GUIDE) { inclusive = true }
+                    launchSingleTop = true
                 }
             }
-            composable(DeckBridgeDestinations.GUIDE) {
-                fun open(route: String) {
-                    navController.navigate(route) {
-                        popUpTo(DeckBridgeDestinations.GUIDE) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                }
-                OnboardingFlow(
-                    onFinished = { navController.popBackStack() },
-                    onStudio = { open(DeckBridgeDestinations.STUDIO_HOSTS) },
-                    onRequestAddComputer = { open(DeckBridgeDestinations.connectGraphRoute(true)) },
-                )
-            }
+            OnboardingFlow(
+                onFinished = { navController.popBackStack() },
+                onStudio = { open(DeckBridgeDestinations.STUDIO_HOSTS) },
+                onRequestAddComputer = { open(DeckBridgeDestinations.connectGraphRoute(true)) },
+            )
         }
         composable(DeckBridgeDestinations.CALIBRATION) {
             CalibrationScreen(

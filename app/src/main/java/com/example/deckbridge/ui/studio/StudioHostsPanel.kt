@@ -119,23 +119,23 @@ internal fun StudioHostsPanel(
                     e is java.io.IOException -> context.getString(R.string.studio_network)
                     else -> context.getString(studioError(e))
                 }
-                fun review(raw: String) {
-                    message = ""
-                    invitation = try {
-                        val parsed = StudioInvitation.parse(raw)
-                        if (state.hosts.any { it.fingerprint == parsed.host.fingerprint }) {
-                            message = context.getString(R.string.studio_already_paired)
-                            null
-                        } else parsed
-                    } catch (_: StudioProtocolError) {
-                        message = context.getString(R.string.studio_incompatible)
-                        null
-                    } catch (_: IllegalArgumentException) {
-                        message = context.getString(R.string.studio_qr_only)
-                        null
-                    }
-                }
             } finally { busy = false }
+        }
+    }
+    fun review(raw: String) {
+        message = ""
+        invitation = try {
+            val parsed = StudioInvitation.parse(raw)
+            if (state.hosts.any { it.fingerprint == parsed.host.fingerprint }) {
+                message = context.getString(R.string.studio_already_paired)
+                null
+            } else parsed
+        } catch (_: StudioProtocolError) {
+            message = context.getString(R.string.studio_incompatible)
+            null
+        } catch (_: IllegalArgumentException) {
+            message = context.getString(R.string.studio_qr_only)
+            null
         }
     }
     val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -163,7 +163,7 @@ internal fun StudioHostsPanel(
         }
     }
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    if (message.isNotBlank()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+    if (message.isNotBlank()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     state.error?.let {
         Text(when (it) {
             "PROTOCOL" -> stringResource(R.string.studio_incompatible)
