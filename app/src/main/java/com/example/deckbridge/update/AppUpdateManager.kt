@@ -8,6 +8,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.annotation.MainThread
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.example.deckbridge.BuildConfig
 import com.example.deckbridge.logging.DeckBridgeLog
 import kotlinx.coroutines.CancellationException
@@ -61,7 +63,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                     val verified = prefs.getString(VERIFIED_VERSION, "").orEmpty()
                     if (versionPattern.matches(verified) && !isNewerVersion(verified, BuildConfig.VERSION_NAME)) {
                         cache.removeObsolete(prefs.getString(VERIFIED_SHA, null), null)
-                        prefs.edit().remove(VERIFIED_VERSION).remove(VERIFIED_SHA).apply()
+                        prefs.edit { remove(VERIFIED_VERSION).remove(VERIFIED_SHA) }
                     }
                     legacy
                 }
@@ -113,15 +115,18 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
         }
         if (state.value != expected) return
         val info = expected.infoOrNull ?: return
-        prefs.edit().putString(DISMISSED, info.latestVersion).apply()
+        prefs.edit { putString(DISMISSED, info.latestVersion) }
         session.dismiss()
     }
 
     @MainThread
     fun startDownloadOrRequestPermission() {
         val available = state.value as? UpdateState.Available ?: return
-        prefs.edit().putString(PENDING_URL, available.info.apkDownloadUrl)
-            .putString(PENDING_VERSION, available.info.latestVersion).remove(DISMISSED).apply()
+        prefs.edit {
+            putString(PENDING_URL, available.info.apkDownloadUrl)
+            putString(PENDING_VERSION, available.info.latestVersion)
+            remove(DISMISSED)
+        }
         val info = session.requestDownload(canInstall()) ?: return
         transfer(info, cacheOnly = false)
     }
@@ -134,7 +139,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            launch(context, pending, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")))
+            launch(context, pending, Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, "package:${context.packageName}".toUri()))
         }
     }
 
@@ -206,8 +211,10 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
                         }
                     }
                     cache.removeObsolete(prefs.getString(VERIFIED_SHA, null), info.sha256)
-                    prefs.edit().putString(VERIFIED_SHA, info.sha256)
-                        .putString(VERIFIED_VERSION, info.latestVersion).apply()
+                    prefs.edit {
+                        putString(VERIFIED_SHA, info.sha256)
+                        putString(VERIFIED_VERSION, info.latestVersion)
+                    }
                     FileProvider.getUriForFile(appContext, "${appContext.packageName}.profiles", file)
                 }
                 session.downloadChanged(downloading, UpdateState.ReadyToInstall(info, uri).afterPermissionCheck(canInstall()))
@@ -258,7 +265,7 @@ class AppUpdateManager(private val appContext: Context, private val scope: Corou
             DeckBridgeLog.state("update: cannot retire old download (${e.javaClass.simpleName})")
             return UpdateProblem.DOWNLOAD
         } finally {
-            prefs.edit().remove(DOWNLOAD_ID).apply()
+            prefs.edit { remove(DOWNLOAD_ID) }
         }
     }
 

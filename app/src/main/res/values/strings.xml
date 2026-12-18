@@ -2,99 +2,39 @@
     <string name="app_name">DeckBridge</string>
     <string name="splash_tagline">Superior</string>
 
-    <string name="section_system_status">System status</string>
-    <string name="section_host_platform_deck">Host platform (shortcuts)</string>
-    <string name="host_platform_deck_hint">Defines how Copy, Paste, Redo, and similar actions resolve. Stored on device.</string>
     <string name="platform_chip_windows">Windows</string>
     <string name="platform_chip_mac">macOS</string>
-    <string name="section_physical_keyboard">Physical keyboard</string>
-    <string name="section_input_diagnostics">Input diagnostics</string>
-    <string name="section_host">Current host</string>
-    <string name="section_future_actions">Upcoming actions</string>
-    <string name="section_recent_events">Recent events</string>
-    <string name="section_deck_preview">On-screen deck</string>
-    <string name="section_technical_logs">Technical details &amp; logs</string>
-    <string name="technical_logs_expand">Show</string>
-    <string name="technical_logs_collapse">Hide</string>
-    <string name="section_deck_activations">Deck activations</string>
 
     <string name="label_connection_state">Connection state</string>
     <string name="label_device_name">Device: %s</string>
     <string name="label_host_platform">Target platform</string>
-    <string name="label_usb_session">USB session with host</string>
-    <string name="label_host_name">Host: %s</string>
 
     <string name="kb_state_disconnected">No keyboard</string>
     <string name="kb_state_connecting">Connecting…</string>
     <string name="kb_state_connected">Connected</string>
     <string name="kb_state_error">Error</string>
 
-    <string name="usb_state_not_connected">Not connected</string>
-    <string name="usb_state_attached_idle">Cable OK · no agent</string>
-    <string name="usb_state_ready">Ready to send</string>
-    <string name="usb_state_error">USB error</string>
 
     <string name="platform_windows">Windows</string>
     <string name="platform_mac">macOS</string>
     <string name="platform_unknown">Unknown</string>
 
-    <string name="bindings_preview_title">Physical shortcuts (preview)</string>
-    <string name="binding_to_button">%1$s → %2$s</string>
-    <string name="binding_unassigned">%s · unassigned</string>
 
-    <string name="future_actions_body">Next milestone: send actions to the PC over USB (Windows/macOS) and run them via a host agent. This screen already separates keyboard, host, and deck state so real logic can plug in without rewriting the UI.</string>
 
-    <string name="recent_events_empty">No events yet. With the app in the foreground, press F1–F9 on the physical keyboard.</string>
-    <string name="event_line">%1$s · %2$s</string>
-    <string name="event_pressed">press</string>
-    <string name="event_released">release</string>
-    <string name="motion_down">ACTION_DOWN</string>
-    <string name="motion_up">ACTION_UP</string>
-    <string name="event_detail_line">keyCode=%1$d · %2$s · deviceId=%3$d · %4$s</string>
-    <string name="source_hardware">Source: hardware (KeyEvent)</string>
-    <string name="source_simulated">Source: simulated (preview)</string>
 
-    <string name="class_external_hw">External physical keyboard</string>
-    <string name="class_built_in">Built-in keyboard</string>
-    <string name="class_software">Virtual / software</string>
-    <string name="class_unknown">Not a keyboard / unknown</string>
 
-    <string name="diag_hint">%s</string>
-    <string name="diag_last_event_title">Last event</string>
-    <string name="diag_none_yet">No hardware events in this session yet.</string>
-    <string name="diag_device_name">Name: %s</string>
-    <string name="diag_device_id">deviceId: %d</string>
-    <string name="diag_vendor_product">Vendor/Product: 0x%1$04X / 0x%2$04X</string>
-    <string name="diag_vendor_product_unknown">Vendor/Product: unavailable</string>
-    <string name="diag_descriptor">Descriptor: %s</string>
-    <string name="diag_descriptor_unknown">Descriptor: unavailable</string>
-    <string name="diag_sources_simple">Sources: %1$s · flags=0x%2$08X</string>
-    <string name="diag_classification">Classification: %s</string>
-    <string name="diag_motion_key">Action: %1$s · keyCode=%2$d</string>
     <string name="diag_external_list_title">Detected external keyboards (%d)</string>
-    <string name="diag_external_line">· %1$s (id=%2$d)</string>
-    <string name="diag_external_empty">None listed yet (check connection and return to this screen).</string>
 
-    <string name="profile_active">Active profile: %s</string>
 
     <string name="deck_activations_empty">No activations yet. Press F1–F9 or tap a deck button.</string>
     <string name="deck_activation_line">%1$s — %2$s</string>
-    <string name="deck_activation_platform">Platform: %s</string>
-    <string name="deck_activation_resolved">Resolved: %s</string>
-    <string name="deck_activation_intent_line">Intent: %s</string>
-    <string name="deck_tile_physical">Key: %s</string>
-    <string name="deck_tile_physical_none">Key: —</string>
     <string name="trigger_touch">Source: on-screen touch</string>
     <string name="trigger_hardware_key">Source: physical key</string>
     <string name="trigger_hardware_knob">Source: hardware knob</string>
     <string name="trigger_touch_mirror_knob">Source: on-screen knob drag</string>
     <string name="trigger_simulated_activation">Source: simulated</string>
 
-    <string name="section_hardware_mirror">Hardware mirror</string>
-    <string name="hardware_mirror_status">Calibration: %s</string>
-    <string name="hardware_calibrated_yes">complete — pad + knobs learned</string>
     <string name="hardware_calibrated_no">not complete — run calibration</string>
-    <string name="hardware_last_control">Last control: %1$s · %2$s</string>
     <string name="mirror_status_ready">Ready</string>
     <string name="mirror_status_setup">Setup needed</string>
     <string name="mirror_last_interaction">%1$s · %2$s</string>
@@ -111,12 +51,7 @@
     <string name="knob_middle">Clipboard</string>
     <string name="knob_bottom">Tracks</string>
     <string name="knob_generic">Knob %d</string>
-    <string name="pad_cell_short">%1$d·%2$d</string>
-    <string name="home_open_calibration">Adjust calibration</string>
-    <string name="status_strip_keyboard_off">No keyboard</string>
-    <string name="status_strip_platform">Host: %s</string>
 
-    <string name="section_raw_diagnostics">Raw input log (keys + motion)</string>
     <string name="raw_diagnostics_empty">No raw lines yet. Keys and scroll-style motion appear here.</string>
     <string name="raw_diagnostics_line">%1$s · %2$s</string>
 
@@ -158,7 +93,6 @@
     <string name="deck_action_copy">Copy</string>
     <string name="deck_action_jamon">Jamón 123</string>
     <string name="deck_action_paste">Paste</string>
-    <string name="deck_action_vol_up">Vol +</string>
     <string name="deck_action_play_pause">Play / Pause</string>
     <string name="deck_action_search">Search</string>
     <string name="deck_action_cut">Cut</string>
@@ -174,13 +108,10 @@
     <string name="deck_subtitle_paste">Ctrl+V</string>
     <string name="deck_subtitle_search">Ctrl+F</string>
     <string name="deck_subtitle_show_desktop">Win+D</string>
-    <string name="deck_subtitle_undo">Ctrl+Z</string>
-    <string name="deck_subtitle_redo">Ctrl+Y</string>
     <string name="deck_subtitle_play_pause">Media</string>
     <string name="deck_subtitle_prev_track">Media</string>
     <string name="deck_subtitle_next_track">Media</string>
     <string name="deck_subtitle_mute">Media mute</string>
-    <string name="deck_subtitle_enter">Enter</string>
     <string name="deck_subtitle_screenshot">Win+Shift+S</string>
 
     <string name="grid_edit_title">Edit deck button</string>
@@ -213,16 +144,12 @@
     <string name="grid_edit_media_prev">Previous track</string>
     <string name="grid_edit_media_next">Next track</string>
     <string name="grid_edit_icon_token_hint">Icon token (optional)</string>
-    <string name="grid_edit_preview_section">Preview</string>
     <string name="grid_edit_noop_desc">This button will not send anything to the PC.</string>
-    <string name="grid_edit_pick_option">Choose…</string>
     <string name="grid_edit_save">Save</string>
     <string name="grid_edit_cancel">Cancel</string>
     <string name="grid_edit_reset_default">Restore default</string>
-    <string name="grid_edit_saved">Saved</string>
     <string name="grid_edit_reset_done">Restored default for this button</string>
     <string name="grid_edit_err_generic">Could not save</string>
-    <string name="grid_edit_err_load">Could not open this button</string>
     <string name="grid_edit_err_label_empty">Enter a title</string>
     <string name="grid_edit_err_text_empty">Enter some text for this action</string>
     <string name="grid_edit_err_type_payload">Action type and payload do not match</string>
@@ -250,26 +177,7 @@
     <string name="knob_edit_section_press">Press</string>
     <string name="knob_edit_reset_done">Restored default for this knob</string>
     <string name="knob_edit_err_unknown_knob">Unknown knob</string>
-    <string name="knob_edit_a11y_long_press">Long press to edit this knob</string>
 
-    <string name="feedback_intent_vol_up">Volume up</string>
-    <string name="feedback_intent_vol_down">Volume down</string>
-    <string name="feedback_intent_play_pause">Play / pause</string>
-    <string name="feedback_intent_prev_track">Previous track</string>
-    <string name="feedback_intent_next_track">Next track</string>
-    <string name="feedback_intent_mute">Mute</string>
-    <string name="feedback_intent_copy">Copy</string>
-    <string name="feedback_intent_paste">Paste</string>
-    <string name="feedback_intent_cut">Cut</string>
-    <string name="feedback_intent_search">Search</string>
-    <string name="feedback_intent_undo">Undo</string>
-    <string name="feedback_intent_redo">Redo</string>
-    <string name="feedback_intent_show_desktop">Show desktop</string>
-    <string name="feedback_intent_snip">Screenshot</string>
-    <string name="feedback_intent_text">Type text</string>
-    <string name="feedback_intent_enter">Enter</string>
-    <string name="feedback_intent_escape">Escape</string>
-    <string name="feedback_intent_named">%1$s</string>
 
     <string name="mock_runtime_bootstrap_status">DeckBridge · Calibrated hardware mirror + host shortcuts</string>
     <string name="mock_waiting_input_manager">Waiting for InputManager enumeration…</string>
@@ -329,10 +237,6 @@
     <string name="settings_back">Back</string>
     <string name="settings_add_another_host_title">Pair a computer</string>
     <string name="fab_open_settings">Open settings</string>
-    <string name="home_open_pc_connect">Connect to computer</string>
-    <string name="home_lan_link_lost_title">PC link unavailable</string>
-    <string name="home_lan_link_lost_body">DeckBridge cannot reach your saved computer over the network right now.</string>
-    <string name="home_lan_link_lost_go_connect">Choose computer</string>
     <string name="banner_no_pc_title_no_host">No computer linked</string>
     <string name="banner_no_pc_body_no_host">Set up a PC connection to use DeckBridge</string>
     <string name="banner_no_pc_title_trust">Link needs repair</string>
@@ -357,16 +261,10 @@
     <string name="dash_status_short_waiting">Waiting…</string>
     <string name="dash_status_short_offline">Offline</string>
     <string name="dash_status_short_inactive">Inactive</string>
-    <string name="dash_mac_bridge_waiting">Mac Bridge · waiting</string>
     <string name="dash_mac_bridge_connected">Mac Bridge · connected</string>
     <string name="dash_mac_bridge_linked">Mac Bridge · linked</string>
-    <string name="banner_mac_bridge_title_waiting">Mac agent not connected</string>
-    <string name="banner_mac_bridge_body_server_ready">Start the Mac agent — bridge server is ready</string>
-    <string name="banner_mac_bridge_body_inactive">Mac Bridge server isn\'t running. Open DeckBridge settings.</string>
 
     <string name="settings_calibration_wizard_button">Calibrate keys and knobs</string>
-    <string name="settings_logcat_hint_title">Logcat</string>
-    <string name="settings_logcat_hint_body">Tag: DeckBridge · Lines: [STATE] [INPUT] [MATCH] [UI] [PERF] [CAL] [KNOB] [ACTION] [HID] [LAN] [QR] [DBG] · Verbose keys: DEBUG builds only · adb logcat -s DeckBridge</string>
 
     <string name="settings_section_animated_background">Animated background</string>
     <string name="settings_animated_bg_always">Always</string>
@@ -377,9 +275,6 @@
     <string name="settings_animated_bg_theme_particles">Particles</string>
     <string name="settings_animated_bg_theme_aurora">Aurora</string>
 
-    <string name="settings_section_session">Live hardware</string>
-    <string name="settings_last_control_none">No match yet. Use the deck; lines also appear in Logcat as [MATCH].</string>
-    <string name="settings_last_control_line">%1$s · %2$s</string>
     <string name="settings_calibration_map">Saved mapping</string>
     <string name="settings_calibration_device">Device: %s</string>
     <string name="settings_calibration_device_unknown">Device: (not locked)</string>
@@ -389,68 +284,26 @@
     <string name="settings_bind_yes">yes</string>
     <string name="settings_bind_no">no</string>
     <string name="settings_section_keyboard_host">Keyboard &amp; host</string>
-    <string name="settings_section_lan_pc">PC over LAN (prototype)</string>
-    <string name="settings_lan_channel_lan">LAN / Wi‑Fi (HTTP agent on the PC)</string>
-    <string name="settings_lan_channel_usb_hid">USB HID (gadget /dev/hidg*)</string>
-    <string name="settings_lan_channel_mac_bridge">Mac Bridge (Android server · works with corporate VPN)</string>
     <string name="settings_lan_host_label">PC hostname or IP</string>
     <string name="settings_lan_host_placeholder">e.g. 192.168.1.10</string>
     <string name="settings_lan_port_label">Port</string>
     <string name="settings_lan_apply">Save</string>
     <string name="settings_lan_test_health">Test connection</string>
     <string name="settings_lan_health_unknown">Health: not tested this session</string>
-    <string name="settings_lan_health_ok">Health: OK</string>
-    <string name="settings_lan_health_fail">Health: failed (same Wi‑Fi? agent running? firewall?)</string>
-    <string name="settings_lan_auto_discover_hint">With LAN mode on, DeckBridge searches for your PC over UDP when the app starts and when you come back to it (agent must be running on Windows).</string>
     <string name="settings_lan_security_note">Use a trusted network. Pairing does not encrypt HTTP traffic.</string>
     <string name="settings_lan_unpaired">Not paired</string>
     <string name="settings_lan_unverified">Saved link, awaiting verification</string>
     <string name="settings_lan_trust_ok">Pairing verified by the agent</string>
-    <string name="settings_lan_trust_lost">PC link: not trusted — open Connect to computer and pair again, or use Forget link.</string>
     <string name="settings_lan_forget_link">Forget linked PC</string>
     <string name="lan_trust_invalid_summary">This phone’s saved link no longer matches the PC (token reset, different pairing, or host cleared). Connect again to re-pair.</string>
-    <string name="settings_section_hid_host">USB HID to PC</string>
-    <string name="settings_hid_pc_mode_title">PC HID mode</string>
-    <string name="settings_hid_pc_mode_desc">When on, DeckBridge may send shortcuts and media keys over USB gadget nodes (/dev/hidg*). You still need those nodes (configfs / scripts) and a root grant if SELinux blocks writes. Default is on at first install if privileged shell works.</string>
-    <string name="settings_hid_pc_mode_usb_note">The system USB dialog (file transfer, charging only, etc.) does not enable HID; it is separate from the gadget DeckBridge uses. You usually do not need to pick anything there for our HID path—Wi‑Fi debugging does not affect USB HID.</string>
-    <string name="settings_hid_debug_strip_label">Debug strip (same as Logcat [DBG])</string>
-    <string name="settings_hid_debug_empty">(empty until the next HID/USB refresh)</string>
-    <string name="settings_hid_root_label">Privileged shell for this app</string>
     <string name="settings_host_auto_detect">Automatic host detection</string>
     <string name="settings_host_auto_detect_hint">Experimental. If detection fails, select Windows or Mac on the deck.</string>
-    <string name="settings_hid_transport">HID transport</string>
-    <string name="settings_hid_keyboard">Keyboard gadget</string>
-    <string name="settings_hid_consumer">Media / consumer gadget</string>
-    <string name="hid_transport_summary_not_probed">Not probed yet</string>
-    <string name="hid_transport_summary_probing">Probing…</string>
-    <string name="hid_transport_summary_no_nodes">Not available (no /dev/hidg*)</string>
-    <string name="hid_transport_summary_denied">Gadget present · access denied</string>
-    <string name="hid_transport_summary_keyboard_ready">Keyboard HID ready</string>
-    <string name="hid_transport_summary_full_ready">Keyboard + media HID ready</string>
-    <string name="hid_transport_summary_error">HID error</string>
-    <string name="hid_transport_detail_default">Real output to a tethered PC needs a USB gadget with HID enabled (root, custom kernel, or configfs). Retail phones usually expose MTP/ADB only — DeckBridge still runs; watch [HID] and [ACTION] in Logcat.</string>
-    <string name="hid_transport_paths">Keyboard: %1$s · Consumer: %2$s</string>
-    <string name="hid_transport_nodes_line">Probe: keyboard %1$s · consumer %2$s</string>
-    <string name="hid_node_state_missing">missing</string>
-    <string name="hid_node_state_writable">writable</string>
-    <string name="hid_node_state_present_blocked">present, not writable</string>
-    <string name="hid_transport_last_error">Last error: %s</string>
-    <string name="hid_log_diagnose_no_nodes">Diagnosis: no /dev/hidg* nodes. A USB cable to Windows (charging/MTP/ADB) does not make this phone a HID keyboard. The PC will not receive DeckBridge keys until the device exposes gadget HID (custom kernel / configfs — often root). [ACTION] lines are fallback only.</string>
-    <string name="hid_log_diagnose_root_ok_no_hidg">Privileged shell works for this app, but /dev/hidg* is still missing: root does not auto-create HID. Mount the USB gadget (configfs + HID function + bind UDC) outside DeckBridge, then re-open Settings or replug USB. Until hidg0 exists, Windows receives nothing from this path.</string>
-    <string name="hid_transport_detail_root_but_no_hidg">Privileged shell (KernelSU/su) is OK for DeckBridge, yet no gadget HID nodes appear. You must bring up the composite gadget in userland (scripts, Magisk/KSU module, or init) so the kernel creates /dev/hidg0 (and hidg1 for media). DeckBridge only writes those device files once they exist.</string>
-    <string name="hid_log_diagnose_keyboard_denied">Diagnosis: keyboard HID node exists but this app cannot write it (SELinux/permissions). %1$s</string>
-    <string name="hid_log_diagnose_media_only">Diagnosis: keyboard HID works; volume/media skipped — no writable consumer node at %1$s</string>
     <string name="host_detect_manual">Platform chosen manually on the home screen.</string>
     <string name="host_detect_usb_disconnected">USB not connected to a host (or state unavailable).</string>
     <string name="host_detect_usb_unknown_os">USB connected; host OS cannot be determined on standard Android. Choose Windows or macOS manually for correct shortcuts.</string>
-    <string name="host_usb_hid_ready">USB connected · HID keyboard endpoint writable</string>
-    <string name="host_usb_attached_no_hid">USB connected · HID gadget not available to the app</string>
-    <string name="settings_raw_tail">Recent raw lines</string>
     <string name="settings_raw_tail_subtitle">Recent input events</string>
     <string name="settings_activations_recent">Recent deck activations</string>
 
-    <string name="host_default_label">Work PC (Win 11)</string>
-    <string name="host_usb_detail_placeholder">USB status updates when the app refreshes (resume / USB events).</string>
 
     <!-- First-run onboarding (EN default) -->
     <string name="onboarding_skip">Skip</string>
@@ -469,7 +322,6 @@
     <string name="onboarding_p2_body">DeckBridge talks to a small agent on your computer. Leave it running so this device can pair and send commands.</string>
     <string name="onboarding_p2_download_windows">Download for Windows</string>
     <string name="onboarding_p2_download_mac">Download for macOS</string>
-    <string name="onboarding_p2_share">Share download link</string>
     <string name="onboarding_p2_cta">Continue</string>
 
     <string name="onboarding_p3_title">Connect to your computer</string>
@@ -490,7 +342,6 @@
     <string name="connect_list_header">Nearby computers</string>
     <string name="lan_discovered_agent_label_mac">Mac · %1$s</string>
     <string name="lan_discovered_agent_label_windows">Windows · %1$s</string>
-    <string name="connect_list_empty">No agents replied yet. Open the desktop agent and stay on the same Wi‑Fi.</string>
     <string name="connect_searching_hint">Searching your network for a DeckBridge agent (about %1$d s)…</string>
     <string name="connect_no_hosts_yet">No computers found yet. Keep the PC agent running, stay on the same Wi‑Fi, or add one with a pairing QR.</string>
     <string name="connect_no_hosts_yet_add_host">No computers found. Start the agent on the same network or scan its QR code.</string>

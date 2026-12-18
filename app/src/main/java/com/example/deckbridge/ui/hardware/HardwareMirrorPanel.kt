@@ -917,6 +917,8 @@ private fun PadKeyTile(
     deckActiveId: String?,
     useControlSurfaceStyle: Boolean,
     onDeckTapped: (() -> Unit)?,
+    tokens: MirrorLayoutTokens,
+    modifier: Modifier = Modifier,
     onDeckLongPress: (() -> Unit)? = null,
     onDoubleTap: (() -> Unit)? = null,
     style: DeckStyle = DeckStyle(),
@@ -930,8 +932,6 @@ private fun PadKeyTile(
     empty: Boolean = false,
     liveLabel: String? = null,
     indicator: MediaIndicator? = null,
-    tokens: MirrorLayoutTokens,
-    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

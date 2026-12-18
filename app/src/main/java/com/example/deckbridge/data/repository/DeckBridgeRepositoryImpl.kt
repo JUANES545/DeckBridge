@@ -247,8 +247,8 @@ class DeckBridgeRepositoryImpl(
     @Volatile
     private var lastKeyboardScanElapsedRealtime: Long = 0L
 
-    private val lastKnobMotionRealtime = LongArray(3) { 0L }
-    private val lastMirrorKnobTouchRealtime = LongArray(3) { 0L }
+    private val lastKnobMotionRealtime = LongArray(3)
+    private val lastMirrorKnobTouchRealtime = LongArray(3)
 
     private val hardwareBridge = HardwareBridge(app, externalScope) { cfg ->
         DeckBridgeLog.state("calibration persisted complete=${cfg.isComplete} pads=${cfg.padKeyCodes.size}")

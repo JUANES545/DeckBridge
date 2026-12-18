@@ -3,7 +3,6 @@ package com.example.deckbridge.lan
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.os.SystemClock
 import com.example.deckbridge.domain.model.LanDiscoveredAgent
 import com.example.deckbridge.logging.DeckBridgeLog
@@ -61,7 +60,6 @@ object LanDiscovery {
      * correct interface. Safe no-op on API < 23 or if binding fails.
      */
     private fun bindDatagramSocketToActiveNetwork(context: Context, socket: DatagramSocket) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         runCatching {
             val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val network = cm.activeNetwork

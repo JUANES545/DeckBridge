@@ -106,6 +106,7 @@
     <string name="studio_size_error">El archivo supera el tamaño permitido.</string>
     <string name="studio_file_error">No se puede acceder al archivo. Elige otra ubicación.</string>
     <plurals name="studio_confirm">
+        <item quantity="many">%1$d páginas. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Puedes restaurar el panel anterior.</item>
         <item quantity="one">%1$d página. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Puedes restaurar el panel anterior.</item>
         <item quantity="other">%1$d páginas. La vista previa solo sustituye el borrador. Revisa las acciones antes de guardar. Puedes restaurar el panel anterior.</item>
     </plurals>

@@ -78,7 +78,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalResources
 import com.example.deckbridge.ui.touchClick
 import com.example.deckbridge.ui.ModalButtonTouches
 import androidx.compose.ui.graphics.painter.Painter
@@ -123,12 +124,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 fun HomeScreen(
     state: AppState,
     onDeckButtonTapped: (String) -> Unit,
+    onHostPlatformSelected: (HostPlatform) -> Unit,
+    modifier: Modifier = Modifier,
     onDeckButtonLongPress: (String) -> Unit = {},
     onGesture: ((String, String) -> Unit)? = null,
     onMirrorKnobTouchRotate: (Int, Boolean) -> Unit = { _, _ -> },
     /** Long press on a mirror knob (index 0..2) opens its editor. */
     onMirrorKnobLongPress: (Int) -> Unit = {},
-    onHostPlatformSelected: (HostPlatform) -> Unit,
     onOpenSettings: () -> Unit = {},
     onGoToConnect: () -> Unit = {},
     updateState: UpdateState = UpdateState.Idle,
@@ -143,7 +145,6 @@ fun HomeScreen(
     onReorderPage: (List<Int>) -> Unit = {},
     onUpdatePageName: (index: Int, name: String?) -> Unit = { _, _ -> },
     onDeleteAudioPage: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -175,11 +176,11 @@ fun HomeScreen(
 
     // ── Page navigation state ─────────────────────────────────────────────────
     val pageCount = state.deckPageCount.coerceAtLeast(1)
-    var displayedPage by rememberSaveable { mutableStateOf(state.activeDeckPageIndex.coerceIn(0, pageCount - 1)) }
+    var displayedPage by rememberSaveable { mutableIntStateOf(state.activeDeckPageIndex.coerceIn(0, pageCount - 1)) }
     // true = last change came from knob/dot/PAGE_NAV → use crossfade
     // false = last change came from swipe gesture → use slide
     var lastPageChangeProgrammatic by remember { mutableStateOf(false) }
-    var swipeDirection by remember { mutableStateOf(1) } // +1 → next, -1 → prev
+    var swipeDirection by remember { mutableIntStateOf(1) } // +1 → next, -1 → prev
 
     // Programmatic page change (knob, PAGE_NAV, dot tap, page add/delete) → crossfade.
     LaunchedEffect(state.activeDeckPageIndex) {
@@ -834,8 +835,8 @@ private fun SheetActionRow(
     subtitle: String,
     enabled: Boolean,
     onClick: () -> Unit,
-    isDestructive: Boolean = false,
     modifier: Modifier = Modifier,
+    isDestructive: Boolean = false,
 ) {
     val contentAlpha = if (enabled) 1f else 0.35f
     val iconColor = when {
@@ -1140,7 +1141,7 @@ private fun PlatformSegment(
 @Composable
 private fun HomeScreenPreview() {
     DeckBridgeTheme(dynamicColor = false) {
-        val res = LocalContext.current.resources
+        val res = LocalResources.current
         HomeScreen(
             state = MockAppStateFactory.initial(1_700_000_000_000L, res),
             onDeckButtonTapped = {},

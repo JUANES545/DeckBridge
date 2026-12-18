@@ -68,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -172,7 +174,7 @@ fun GridButtonEditScreen(
         }
         if (d == null) return@Scaffold
 
-        val wide = LocalConfiguration.current.screenWidthDp >= 560
+        val wide = LocalWindowInfo.current.containerSize.width >= with(LocalDensity.current) { 560.dp.roundToPx() }
         val scroll = rememberScrollState()
 
         Column(

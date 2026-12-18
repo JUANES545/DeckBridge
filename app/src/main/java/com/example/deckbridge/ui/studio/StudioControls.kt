@@ -2,6 +2,8 @@
 
 package com.example.deckbridge.ui.studio
 
+import androidx.core.graphics.toColorInt
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -41,7 +43,7 @@ internal fun studioBase(theme: DeckTheme): Color = when (theme) {
 }
 
 internal fun studioTile(theme: DeckTheme, color: String?) = when {
-    color != null -> Color(android.graphics.Color.parseColor(color))
+    color != null -> Color(color.toColorInt())
     theme == DeckTheme.TITANIUM -> Color(0xFF475460)
     theme == DeckTheme.MIDNIGHT -> Color(0xFF273570)
     else -> Color(0xFF222632)

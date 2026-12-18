@@ -338,7 +338,7 @@ class HardwareBridge(
             val print = motionFingerprint(event)
             val knob = matchKnobMotion(cfg, print, snap.descriptor, snap.vendorId, snap.productId)
             if (knob != null) {
-                val scroll = event.getAxisValue(MotionEvent.AXIS_SCROLL)
+                val scroll = event.rotaryScroll()
                 val cw = scroll >= 0
                 val until = System.currentTimeMillis() + HIGHLIGHT_MS
                 val h = HardwareMirrorHighlight(
@@ -605,9 +605,12 @@ class HardwareBridge(
         is HardwareControlId.Knob -> "Knob ${id.index + 1}"
     }
 
+    private fun MotionEvent.rotaryScroll() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) getAxisValue(MotionEvent.AXIS_SCROLL) else 0f
+
     private fun isSignificantMotion(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_SCROLL) return true
-        val s = abs(ev.getAxisValue(MotionEvent.AXIS_SCROLL))
+        val s = abs(ev.rotaryScroll())
         val hs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             abs(ev.getAxisValue(MOTION_AXIS_HORIZONTAL_SCROLL))
         } else {
@@ -617,18 +620,19 @@ class HardwareBridge(
     }
 
     private fun motionFingerprint(ev: MotionEvent): String {
-        val sc = ev.getAxisValue(MotionEvent.AXIS_SCROLL)
+        val sc = ev.rotaryScroll()
         val hsc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             ev.getAxisValue(MOTION_AXIS_HORIZONTAL_SCROLL)
         } else {
             0f
         }
+
         return "src=0x${ev.source.toString(16)}|sc=${"%.3f".format(sc)}|hsc=${"%.3f".format(hsc)}|a=${ev.actionMasked}"
     }
 
     private fun summarizeMotion(ev: MotionEvent): String = buildString {
         append("MOTION act=${ev.actionMasked} src=0x${ev.source.toString(16)}")
-        append(" scroll=${"%.3f".format(ev.getAxisValue(MotionEvent.AXIS_SCROLL))}")
+        append(" scroll=${"%.3f".format(ev.rotaryScroll())}")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             append(" hscroll=${"%.3f".format(ev.getAxisValue(MOTION_AXIS_HORIZONTAL_SCROLL))}")
         }

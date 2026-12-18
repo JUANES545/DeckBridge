@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -84,6 +85,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
     val editor = remember { StudioEditor(initial) }
     val deck by editor.draft.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val store = remember { context.deckBridgePreferences() }
     val scope = rememberCoroutineScope()
     val messages = remember { SnackbarHostState() }
@@ -247,7 +249,6 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 }
                 if (preview) {
                     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                    val resources = context.resources
                     val slots = remember(page, state.deliveryPlatform, resources) {
                         mirrorPadSlotsFromButtons(DeckGridDisplay.applyResolvedShortcuts(
                             DeckGridMacroMapper.toMacroButtons(page), state.deliveryPlatform, resources,
@@ -341,7 +342,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                     StudioButton(R.string.studio_recover) {
                         runTask {
                             candidate = withContext(Dispatchers.IO) {
-                                requireNotNull(DeckGridLayoutJson.decodeMultiPage(requireNotNull(store.readPreviousDeck()), context.resources))
+                                requireNotNull(DeckGridLayoutJson.decodeMultiPage(requireNotNull(store.readPreviousDeck()), resources))
                             }
                         }
                     }

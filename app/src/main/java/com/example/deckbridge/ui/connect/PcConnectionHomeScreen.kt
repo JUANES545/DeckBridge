@@ -97,8 +97,8 @@ fun PcConnectionHomeScreen(
     viewModel: PcConnectionViewModel,
     onBack: () -> Unit,
     onOpenQr: () -> Unit,
-    onContinueWithoutPcLink: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    onContinueWithoutPcLink: (() -> Unit)? = null,
 ) {
     val scan by viewModel.scanState.collectAsStateWithLifecycle()
     val agents by viewModel.displayAgents.collectAsStateWithLifecycle()

@@ -3,10 +3,12 @@ package com.example.deckbridge.data.deck
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.util.Xml
 import androidx.core.graphics.PathParser
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.scale
+import androidx.core.graphics.toColorInt
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
 import org.xmlpull.v1.XmlPullParser
@@ -27,7 +29,7 @@ object StudioImage {
             val image = requireNotNull(BitmapFactory.decodeByteArray(input, 0, input.size,
                 BitmapFactory.Options().apply { inSampleSize = sample }))
             val ratio = minOf(1f, maxSide.toFloat() / maxOf(image.width, image.height))
-            Bitmap.createScaledBitmap(image, (image.width * ratio).toInt().coerceAtLeast(1),
+            image.scale((image.width * ratio).toInt().coerceAtLeast(1),
                 (image.height * ratio).toInt().coerceAtLeast(1), true)
         } else renderPaths(input, maxSide.coerceAtMost(512))
         val stream = ByteArrayOutputStream()
@@ -88,7 +90,7 @@ object StudioImage {
         val svg = bytes.toString(Charsets.UTF_8)
         require("<!" !in svg && "&" !in svg && "<?" !in svg)
         val parser = Xml.newPullParser().apply { setInput(StringReader(svg)) }
-        val result = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val result = createBitmap(side, side)
         val canvas = Canvas(result)
         var paths = 0
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
@@ -114,7 +116,7 @@ object StudioImage {
                 val fill = parser.getAttributeValue(null, "fill") ?: "#FFFFFF"
                 require(fill.matches(Regex("#[0-9A-Fa-f]{6}")))
                 canvas.drawPath(requireNotNull(PathParser.createPathFromPathData(data)),
-                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor(fill) })
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill.toColorInt() })
             }
         }
         require(paths > 0)

@@ -73,7 +73,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingFlow(
     onFinished: () -> Unit,
-    onRequestAddComputer: () -> Unit = {},
+    onRequestAddComputer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
