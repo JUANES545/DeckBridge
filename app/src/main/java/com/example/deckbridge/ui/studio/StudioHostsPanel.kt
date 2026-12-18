@@ -236,12 +236,13 @@ internal fun StudioHostsPanel(
             val reported = status.proposal
             val current = state.proposedRevision
             val result = when {
-                current != null && status.revision == current -> R.string.studio_accepted
-                current != null && reported?.revision != current -> R.string.studio_pending
+                current != null && reported == null && status.revision != current -> R.string.studio_pending
+                current != null && reported != null && reported.revision != current -> R.string.studio_conflict
                 reported?.status == "conflict" -> R.string.studio_conflict
                 reported?.status == "accepted" && reported.revision == status.revision -> R.string.studio_accepted
                 reported?.status == "rejected" -> R.string.studio_declined
                 reported?.status == "pending" -> R.string.studio_pending
+                current != null && status.revision == current -> R.string.studio_accepted
                 else -> null
             }
             if (result != null) Text(stringResource(result), Modifier.semantics { liveRegion = LiveRegionMode.Polite })

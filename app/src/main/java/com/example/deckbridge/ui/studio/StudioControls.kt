@@ -25,6 +25,12 @@ import com.example.deckbridge.studio.SequenceGrant
 import com.example.deckbridge.studio.allows
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.util.LruCache
+import android.graphics.Bitmap
+
+private val iconCache = object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount + key.length * 2
+}
 
 internal val studioActions = DeckGridEditorCatalog.run { mediaOptions + comboOptions + keyOptions }
 
@@ -47,10 +53,15 @@ internal fun StudioIcon(token: String?, modifier: Modifier, crop: Boolean = fals
         Text(deckGridSlotGlyph(token), fontSize = 20.sp, color = Color.White)
         return
     }
-    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, token) {
-        value = withContext(Dispatchers.Default) { StudioImage.bitmap(token).asImageBitmap() }
+    key(token) {
+        val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, token) {
+            value = withContext(Dispatchers.Default) {
+                val bitmap = iconCache.get(token) ?: StudioImage.bitmap(token).also { iconCache.put(token, it) }
+                bitmap.asImageBitmap()
+            }
+        }
+        image?.let { Image(it, null, modifier, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit) }
     }
-    image?.let { Image(it, null, modifier, contentScale = if (crop) ContentScale.Crop else ContentScale.Fit) }
 }
 
 @Composable

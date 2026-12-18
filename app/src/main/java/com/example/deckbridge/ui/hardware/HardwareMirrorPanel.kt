@@ -25,7 +25,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -76,6 +75,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -932,7 +937,6 @@ private fun PadKeyTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     var edgePressed by remember(slot.deckButtonId) { mutableStateOf(false) }
-    val edgeCallback by rememberUpdatedState(edgeAction)
     val doubleLabel = stringResource(R.string.studio_double)
     val folderLabel = stringResource(R.string.studio_folder)
     val feedback = touchClick { }
@@ -990,14 +994,15 @@ private fun PadKeyTile(
         modifier = modifier
             .scale(scale)
             .then(if (delayed != null) Modifier.deferredTouchTarget(delayed) else Modifier)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 if (onDeckTapped != null) role = Role.Button
                 if (latched != null) toggleableState = ToggleableState(latched)
                 if (folder) stateDescription = folderLabel
                 if (onDoubleTap != null) customActions = listOf(CustomAccessibilityAction(doubleLabel) { onDoubleTap(); true })
                 if (liveLabel != null) stateDescription = liveLabel
                 if (empty) contentDescription = emptyLabel
-                else if (compact) contentDescription = listOf(slot.title, slot.shortcutHint).filter { it.isNotBlank() }.joinToString(", ")
+                else if (compact || folder || edgeAction != null) contentDescription = listOf(slot.title, slot.shortcutHint)
+                    .filter { it.isNotBlank() && it != "—" }.joinToString(", ").ifBlank { emptyLabel }
             }
             .then(
                 when {
@@ -1007,7 +1012,16 @@ private fun PadKeyTile(
                             edgeAction("release")
                             true
                         }
-                    }.pointerInput(slot.deckButtonId) {
+                    }.onKeyEvent { event ->
+                        if (event.key !in listOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)) false
+                        else {
+                            if (event.type == KeyEventType.KeyUp) {
+                                edgeAction("press")
+                                edgeAction("release")
+                            }
+                            true
+                        }
+                    }.focusable().pointerInput(slot.deckButtonId, slot.title) {
                         detectTapGestures(onPress = {
                             // Wait through touch slop arbitration; quick taps still emit an ordered pair.
                             kotlinx.coroutines.coroutineScope {
@@ -1015,21 +1029,21 @@ private fun PadKeyTile(
                                 val pending = launch {
                                     delay(android.view.ViewConfiguration.getTapTimeout().toLong())
                                     edgePressed = true
-                                    edgeCallback?.invoke("press")
+                                    edgeAction("press")
                                     sent = true
                                 }
                                 try {
                                     if (tryAwaitRelease()) {
                                         pending.cancel()
-                                        if (!sent) edgeCallback?.invoke("press")
+                                        if (!sent) edgeAction("press")
                                         feedback()
-                                        edgeCallback?.invoke("release")
+                                        edgeAction("release")
                                         sent = false
                                     }
                                 } finally {
                                     pending.cancel()
                                     edgePressed = false
-                                    if (sent) edgeCallback?.invoke("cancel")
+                                    if (sent) edgeAction("cancel")
                                 }
                             }
                         })

@@ -1,4 +1,6 @@
 <resources>
+    <string name="studio_position">Fila %1$d, columna %2$d</string>
+    <string name="studio_swap">Intercambiar con la tecla seleccionada %1$d</string>
     <string name="studio_recording">Grabando</string>
     <string name="studio_streaming">Transmitiendo</string>
     <string name="studio_mixer">Mezclador por aplicación</string>

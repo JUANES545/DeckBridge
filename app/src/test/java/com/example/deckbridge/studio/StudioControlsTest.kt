@@ -3,6 +3,9 @@ package com.example.deckbridge.studio
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.example.deckbridge.data.deck.DeckPackage
 import com.example.deckbridge.data.deck.readIconPack
+import com.example.deckbridge.data.deck.StudioEditor
+import com.example.deckbridge.data.deck.resizeGrid
+import com.example.deckbridge.domain.deck.DeckPagesPersisted
 import com.example.deckbridge.data.preferences.profileLibrary
 import com.example.deckbridge.data.preferences.profileVersions
 import com.example.deckbridge.data.preferences.saveProfile
@@ -18,6 +21,34 @@ import java.util.zip.ZipOutputStream
 
 class StudioControlsTest {
     @get:Rule val temp = TemporaryFolder()
+
+    @Test fun folderSurvivesResizingAndHistoryRetainsTheOriginalAnchor() {
+        val original = DeckPackage.decode(DeckPackage.read(requireNotNull(javaClass.getResourceAsStream("/Media.deckbridge"))))
+        val source = original.pages.activePage
+        val destination = source.copy(buttons = source.buttons.map { it.copy(id = "other_${it.id}") })
+        val folder = source.buttons.first().copy(folderPageId = destination.buttons.last().id)
+        val start = source.copy(buttons = listOf(folder) + source.buttons.drop(1))
+        val editor = StudioEditor(original.copy(pages = DeckPagesPersisted(listOf(start, destination), 1)))
+        editor.grid { it.resizeGrid(1, 1) }
+        val resized = DeckPackage.decode(DeckPackage.encode(editor.draft.value))
+        assertEquals(destination.buttons.first().id, resized.pages.pages.first().buttons.first().folderPageId)
+        editor.undo()
+        assertEquals(editor.original, editor.draft.value)
+        editor.grid { it.copy(buttons = it.buttons.mapIndexed { i, b -> if (i == 0) b.copy(folderPageId = b.id) else b }) }
+        assertThrows(IllegalArgumentException::class.java) { DeckPackage.decode(DeckPackage.encode(editor.draft.value)) }
+    }
+
+    @Test fun rejectAmbiguousEdgeBindingsAndPreserveBothToggleStates() {
+        val original = DeckPackage.decode(DeckPackage.read(requireNotNull(javaClass.getResourceAsStream("/Media.deckbridge"))))
+        val editor = StudioEditor(original)
+        val steps = listOf(DeckStep("deck.intent.media.play_pause", repeat = 2, condition = "paused"))
+        editor.button(0) { it.copy(activeColor = "#153A7B", toggle = true, gestures = mapOf("tap" to steps, "alternate" to steps)) }
+        assertEquals(editor.draft.value, DeckPackage.decode(DeckPackage.encode(editor.draft.value)))
+        editor.button(0) { it.copy(gestures = it.gestures + ("press" to steps)) }
+        assertThrows(IllegalArgumentException::class.java) { DeckPackage.decode(DeckPackage.encode(editor.draft.value)) }
+        editor.button(0) { it.copy(toggle = false, gestures = mapOf("press" to steps, "release" to steps)) }
+        assertEquals(editor.draft.value, DeckPackage.decode(DeckPackage.encode(editor.draft.value)))
+    }
 
     @Test fun checksLiveConditionsBeforeEveryBoundedRepeat() = runBlocking {
         var status = StudioStatus("windows", 10, setOf("media"), null, false, null, null, null, emptyMap(), emptyMap())

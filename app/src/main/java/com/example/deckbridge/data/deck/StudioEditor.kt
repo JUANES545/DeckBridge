@@ -42,13 +42,28 @@ class StudioEditor(val original: DeckMultiPageSurface) {
     fun grid(change: (DeckGridLayoutPersisted) -> DeckGridLayoutPersisted) {
         val deck = mutable.value
         val pages = deck.pages.pages.toMutableList()
-        pages[deck.pages.activePageIndex] = change(deck.pages.activePage)
+        val before = deck.pages.activePage
+        val next = change(before)
+        pages[deck.pages.activePageIndex] = next
+        if (next.buttons.size < before.buttons.size) {
+            val removed = before.buttons.drop(next.buttons.size).map { it.id }.toSet()
+            pages.replaceAll { page ->
+                if (page.buttons.none { it.folderPageId in removed }) page
+                else page.copy(buttons = page.buttons.map {
+                    if (it.folderPageId in removed) it.copy(folderPageId = next.buttons.first().id) else it
+                })
+            }
+        }
         edit(deck.copy(pages = deck.pages.copy(pages = pages)))
     }
 
     fun copy(index: Int) { clipboard = mutable.value.pages.activePage.buttons[index] }
 
-    fun paste(index: Int) = grid { it.pasteButton(index, requireNotNull(clipboard)) }
+    fun paste(index: Int) = grid { page ->
+        val cell = requireNotNull(clipboard)
+        require(cell.folderPageId == null || page.buttons.none { it.id == cell.folderPageId })
+        page.pasteButton(index, cell)
+    }
 
     fun button(index: Int, transform: (DeckGridButtonPersisted) -> DeckGridButtonPersisted) = grid {
         it.pasteButton(index, transform(it.buttons[index]))

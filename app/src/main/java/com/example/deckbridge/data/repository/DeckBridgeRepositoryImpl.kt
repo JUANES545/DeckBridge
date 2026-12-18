@@ -77,6 +77,8 @@ import com.example.deckbridge.studio.externalAction
 import com.example.deckbridge.studio.DeliveryFailure
 import com.example.deckbridge.studio.Receipt
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.example.deckbridge.domain.model.DeckButtonIntent
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
@@ -191,14 +193,15 @@ class DeckBridgeRepositoryImpl(
     private val actionDispatcher: ActionDispatcher
         get() = if (studio.connection.value.route == StudioRoute.STANDARD) hostDeliveryRouter else studio
     private val dashboardVisible = MutableStateFlow(false)
+    private val pageChange = Mutex()
     private val padJobs = mutableMapOf<String, Job>()
     private val pressJobs = mutableMapOf<String, Job>()
-    private var baseDeck: DeckMultiPageSurface? = null
+    @Volatile private var baseDeck: DeckMultiPageSurface? = null
 
     override fun showStudioDashboard(visible: Boolean) {
         dashboardVisible.value = visible
         if (!visible) {
-            padJobs.values.toList().forEach { it.cancel() }
+            (padJobs.values + pressJobs.values).forEach { it.cancel() }
             pressJobs.clear()
         }
         if (!visible && _appState.value.automaticProfile != null) baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
@@ -287,8 +290,15 @@ class DeckBridgeRepositoryImpl(
                 if (name == null) {
                     if (_appState.value.automaticProfile != null) baseDeck?.let { applyMultiPageSurfaceToAppState(it) }
                 } else {
-                    val profile = withContext(Dispatchers.IO) {
-                        dataStore.profileLibrary()[name]?.let { DeckPackage.decode(it.toByteArray()) }
+                    val profile = try {
+                        withContext(Dispatchers.IO) {
+                            dataStore.profileLibrary()[name]?.let { DeckPackage.decodeForAndroid(it.toByteArray()) }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        DeckBridgeLog.state("Studio profile load failed: ${e.javaClass.simpleName}")
+                        null
                     }
                     if (profile != null && dashboardVisible.value) {
                         applyMultiPageSurfaceToAppState(profile, name)
@@ -1844,6 +1854,10 @@ class DeckBridgeRepositoryImpl(
     }
 
     override fun triggerDeckButton(buttonId: String, source: ButtonTriggerSource, gesture: String) {
+        if (gesture == "cancel") {
+            pressJobs.remove(buttonId)?.cancel()
+            return
+        }
         val snapshot = _appState.value
         // Search in the currently displayed page first; if not found (activeDeckPageIndex may lag
         // the swipe gesture by one frame), fall back to all pages so audio page buttons are always
@@ -1862,10 +1876,6 @@ class DeckBridgeRepositoryImpl(
 
         val cell = snapshot.studioDeck?.pages?.pages?.getOrNull(snapshot.activeDeckPageIndex)
             ?.buttons?.find { it.id == buttonId }
-        if (gesture == "cancel") {
-            pressJobs.remove(buttonId)?.cancel()
-            return
-        }
         if (cell?.folderPageId != null) {
             val page = requireNotNull(snapshot.studioDeck).pages.pages.indexOfFirst { grid -> grid.buttons.any { it.id == cell.folderPageId } }
             if (page >= 0 && gesture == "tap") externalScope.launch { setActiveDeckPage(page) }
@@ -1878,7 +1888,7 @@ class DeckBridgeRepositoryImpl(
         val press = if (gesture == "release") pressJobs.remove(buttonId) else null
         if (gesture == "release" && cell?.gestures?.containsKey("press") == true && press == null) return
         if (steps == null && (gesture != "tap" || button.intent == DeckButtonIntent.Noop)) return
-        if (steps != null && padJobs[buttonId]?.isActive == true && press == null) return
+        if (steps != null && (padJobs[buttonId]?.isActive == true || pressJobs[buttonId]?.isActive == true) && press == null) return
         val resolved = PlatformActionResolver.resolve(button.intent, snapshot.deliveryPlatform)
 
         DeckBridgeLog.ui(
@@ -1972,6 +1982,7 @@ class DeckBridgeRepositoryImpl(
             if (gesture == "press") pressJobs[buttonId] = job
             job.invokeOnCompletion {
                 if (padJobs[buttonId] === job) padJobs.remove(buttonId)
+                if (pressJobs[buttonId] === job && cell?.gestures?.containsKey("release") != true) pressJobs.remove(buttonId)
             }
         }
         job.start()
@@ -2250,8 +2261,10 @@ class DeckBridgeRepositoryImpl(
         val host = prev.deliveryPlatform
         val audioPageEnabled = prev.audioPageEnabled
         val activeGrid = surface.pages.activePage
-        val userPages = surface.pages.pages.map { grid ->
-            DeckGridDisplay.applyResolvedShortcuts(DeckGridMacroMapper.toMacroButtons(grid), host, res)
+        val userPages = surface.pages.pages.mapIndexed { index, grid ->
+            val cached = prev.deckPages.getOrNull(index)
+            if (cached != null && prev.studioDeck?.pages?.pages?.getOrNull(index) === grid) cached
+            else DeckGridDisplay.applyResolvedShortcuts(DeckGridMacroMapper.toMacroButtons(grid), host, res)
         }
         val userPageNames: List<String?> = surface.pages.pages.map { it.name }
         val allPages = if (audioPageEnabled)
@@ -2471,7 +2484,7 @@ class DeckBridgeRepositoryImpl(
         }
     }
 
-    override suspend fun setActiveDeckPage(index: Int) {
+    override suspend fun setActiveDeckPage(index: Int): Unit = pageChange.withLock {
         val snap = _appState.value
         if (snap.studioDeck?.pages?.activePageIndex == index && snap.activeDeckPageIndex == index) return
         if (snap.automaticProfile != null && snap.studioDeck != null) {
@@ -2483,20 +2496,30 @@ class DeckBridgeRepositoryImpl(
             }
             return
         }
-        withContext(Dispatchers.IO) {
-            val raw = dataStore.readDeckPagesLayoutJson() ?: return@withContext
-            val surface = DeckGridLayoutJson.decodeMultiPage(raw, res) ?: return@withContext
-            // Audio page is virtual (last index) — update AppState but don't persist.
-            if (_appState.value.audioPageEnabled && index == surface.pages.pages.size) {
-                _appState.update { prev -> prev.copy(activeDeckPageIndex = index) }
-                return@withContext
-            }
-            if (index !in surface.pages.pages.indices) return@withContext
-            val next = surface.copy(pages = surface.pages.copy(activePageIndex = index))
-            dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
-            applyMultiPageSurfaceToAppState(next)
-            DeckBridgeLog.state("deck pages: switched to page $index")
+        val surface = snap.studioDeck ?: return
+        if (snap.audioPageEnabled && index == surface.pages.pages.size) {
+            _appState.update { it.copy(activeDeckPageIndex = index) }
+            return
         }
+        if (index !in surface.pages.pages.indices) return
+        val next = surface.copy(pages = surface.pages.copy(activePageIndex = index))
+        try {
+            withContext(Dispatchers.IO) {
+                val raw = checkNotNull(dataStore.readDeckPagesLayoutJson())
+                check(DeckGridLayoutJson.decodeMultiPage(raw, res) == surface)
+                dataStore.writeDeckPagesLayoutJson(DeckGridLayoutJson.encodeMultiPage(next), raw)
+            }
+            if (_appState.value.automaticProfile == null && _appState.value.studioDeck === surface) {
+                applyMultiPageSurfaceToAppState(next)
+            } else if (baseDeck === surface) baseDeck = next
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            DeckBridgeLog.state("Page switch skipped: deck changed")
+        } catch (e: java.io.IOException) {
+            DeckBridgeLog.state("Page switch could not be persisted: ${e.javaClass.simpleName}")
+        }
+        Unit
     }
 
     private fun buildEmptyPageGrid(): DeckGridLayoutPersisted {

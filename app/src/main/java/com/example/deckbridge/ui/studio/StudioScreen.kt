@@ -53,6 +53,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import com.example.deckbridge.data.repository.DeckBridgeRepository
 import com.example.deckbridge.domain.deck.*
 import com.example.deckbridge.ui.ModalButtonTouches
@@ -245,7 +247,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                             chrome = MirrorPanelChrome.Dashboard, showKnobRoleHints = false, status = state.studioConnection.status,
                         )
                     }
-                } else EditGrid(page, deck.style, index, preview, { selected = it }) { from, to ->
+                } else EditGrid(page, deck.style, index, { selected = it }) { from, to ->
                     editor.grid { it.swapButtons(from, to) }
                     selected = to
                 }
@@ -253,7 +255,7 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
             if (!preview && tab == 0) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = touchClick { editor.copy(index); copied = true }) { Text(stringResource(R.string.deck_action_copy)) }
-                    OutlinedButton(enabled = copied, onClick = touchClick { editor.paste(index) }) { Text(stringResource(R.string.deck_action_paste)) }
+                    OutlinedButton(enabled = copied, onClick = touchClick { runTask { editor.paste(index) } }) { Text(stringResource(R.string.deck_action_paste)) }
                     OutlinedButton(onClick = touchClick { chooseImage(false) }) { Text(stringResource(R.string.studio_icon)) }
                     StudioButton(R.string.studio_pack) { pack.launch(arrayOf("application/zip", "application/x-zip-compressed")) }
                 }
@@ -267,7 +269,10 @@ internal fun StudioScreen(repository: DeckBridgeRepository, onBack: () -> Unit) 
                 }
                 OutlinedTextField(cell.label, { value -> editor.button(index) { it.copy(label = value.take(100)) } },
                     label = { Text(stringResource(R.string.grid_edit_label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                StudioBindings(cell, deck.pages, state.studioConnection, deck == editor.original, repository.studio::authorize) { changed ->
+                StudioBindings(cell, deck.pages, state.studioConnection,
+                    deck.pages.pages == editor.original.pages.pages && deck.style == editor.original.style &&
+                        deck.profileName == editor.original.profileName && deck.knobs == editor.original.knobs,
+                    repository.studio::authorize) { changed ->
                     editor.button(index) { changed }
                 }
             }
@@ -384,7 +389,7 @@ internal fun StudioButton(label: Int, action: () -> Unit) {
 }
 
 @Composable
-private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: Int, preview: Boolean,
+private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: Int,
     select: (Int) -> Unit, drop: (Int, Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth().background(studioBase(style.theme)), contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
@@ -402,8 +407,10 @@ private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: 
                     repeat(page.columns) { column ->
                         val index = row * page.columns + column
                         val cell = page.buttons[index]
-                        var offset by remember(cell.id, stride, preview) { mutableStateOf(Offset.Zero) }
-                        val drag = if (preview) Modifier else Modifier.pointerInput(page, index, stride) {
+                        var offset by remember(cell.id, stride) { mutableStateOf(Offset.Zero) }
+                        val position = stringResource(R.string.studio_position, row + 1, column + 1)
+                        val swap = stringResource(R.string.studio_swap, selected + 1)
+                        val drag = Modifier.pointerInput(page, index, stride) {
                             detectDragGesturesAfterLongPress(
                                 onDragCancel = { offset = Offset.Zero },
                                 onDragEnd = {
@@ -415,11 +422,19 @@ private fun EditGrid(page: DeckGridLayoutPersisted, style: DeckStyle, selected: 
                         }
                         Column(
                             Modifier.size(side).zIndex(if (offset == Offset.Zero) 0f else 1f)
-                                .semantics { role = Role.Button; this.selected = index == selected }
+                                .semantics {
+                                    role = Role.Button
+                                    this.selected = index == selected
+                                    contentDescription = "$position, ${cell.label}"
+                                    if (index != selected) customActions = listOf(CustomAccessibilityAction(swap) {
+                                        drop(selected, index)
+                                        true
+                                    })
+                                }
                                 .graphicsLayer { translationX = offset.x; translationY = offset.y }
-                                .then(drag).clickable(enabled = !preview, onClick = touchClick { select(index) })
+                                .then(drag).clickable(onClick = touchClick { select(index) })
                                 .padding(3.dp).background(studioTile(style.theme, cell.color), RoundedCornerShape(12.dp))
-                                .border(2.dp, if (!preview && index == selected) Color.Cyan else Color.Transparent, RoundedCornerShape(12.dp)),
+                                .border(2.dp, if (index == selected) Color.Cyan else Color.Transparent, RoundedCornerShape(12.dp)),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             StudioIcon(DeckGridMacroMapper.iconFor(cell.intentId, cell.iconToken), Modifier.size(minOf(side / 3, 32.dp)))
