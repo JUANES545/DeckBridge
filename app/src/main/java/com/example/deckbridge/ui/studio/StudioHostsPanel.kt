@@ -190,12 +190,12 @@ internal fun StudioHostsPanel(
                                     Modifier.size(22.dp).background(MediaIndicator.background, CircleShape).padding(2.dp),
                                     tint = media.tint)
                             }
-                            StudioNativeControls(status, busy) { action -> perform { studio.send(action) } }
                         },
                     )
                 }
             }
         }
+        StudioNativeControls(status, busy) { action -> perform { studio.send(action) } }
         for ((type, options) in listOf("app_launch" to status.apps, "obs_hotkey" to status.obs)) {
             if (type in status.capabilities && options.isNotEmpty()) {
                 Text(stringResource(if (type == "app_launch") R.string.studio_apps else R.string.studio_obs))
@@ -231,7 +231,8 @@ internal fun StudioHostsPanel(
                 else onProfile(withContext(Dispatchers.Default) { DeckPackage.decodeForAndroid(config) })
             }
         }
-        if ("profile_sync" in status.capabilities && state.selected != null) {
+        val selectedHost = state.selected
+        if ("profile_sync" in status.capabilities && selectedHost != null) {
             val reported = status.proposal
             val current = state.proposedRevision
             val result = when {
@@ -247,7 +248,7 @@ internal fun StudioHostsPanel(
             Text(stringResource(R.string.studio_shared_revision, status.revision?.take(12) ?: "—"))
             OutlinedButton(
                 enabled = !busy && reported?.status != "pending",
-                onClick = touchClick { proposal = ProposalReview(state.selected, status.revision, draft) },
+                onClick = touchClick { proposal = ProposalReview(selectedHost, status.revision, draft) },
             ) { Text(stringResource(R.string.studio_propose)) }
         }
     }

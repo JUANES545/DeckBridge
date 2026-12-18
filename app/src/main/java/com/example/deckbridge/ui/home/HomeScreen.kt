@@ -151,11 +151,12 @@ fun HomeScreen(
     val profileName = state.automaticProfile ?: state.studioDeck?.profileName
     var previousProfile by remember { mutableStateOf(profileName) }
     LaunchedEffect(profileName) {
-        if (previousProfile != null && previousProfile != profileName) {
+        val changed = previousProfile != null && previousProfile != profileName
+        previousProfile = profileName
+        if (changed) {
             profileFade.snapTo(.72f)
             profileFade.animateTo(1f, tween(160))
         }
-        previousProfile = profileName
     }
     val surface = studioBase(style.theme)
     val view = LocalView.current
