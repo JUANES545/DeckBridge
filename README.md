@@ -6,9 +6,6 @@
 
 Turn an Android phone into a shortcut deck for Windows or macOS. Tap a pad to pause music, switch tracks or run a keyboard shortcut. If you use a physical macropad, calibrate its keys and knobs and watch the matching controls light up on your phone.
 
-> [!WARNING]
-> **Upgrading from Android v2.0.0 or earlier?** The signing certificate changed in v2.0.1. Save your layouts, shortcuts and calibration settings outside the app before manually uninstalling the old version. Uninstalling deletes local data. Install the new APK, recreate your deck and pair again. **On v2.0.1 or v3.0.0, install v3.0.1 directly without uninstalling.**
-
 **[Download the Android APK](https://github.com/JUANES545/DeckBridge/releases/latest)** · **[Get DeckBridge Agent for your computer](https://github.com/JUANES545/DeckBridgeAgent/releases/latest)**
 
 ## See how it works
@@ -19,8 +16,8 @@ https://github.com/user-attachments/assets/c0245fab-afc5-4aa8-a64e-263c72684ed2
 
 ## Pair your first computer
 
-1. Install DeckBridge 3.0.1 on Android 7.0 or later. Start [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0) on your computer. It starts offline.
-2. Enter the computer’s private LAN or Tailscale IPv4 address in the agent. Choose **Activar Studio → Vincular**. Both devices need access to that address on TCP port `8768`.
+1. Install DeckBridge 3.0.1 on Android 7.0 or later. Download and run [DeckBridge Agent](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) on your computer.
+2. In the agent, open **Studio**, select **Activar HTTPS** and confirm your computer’s private LAN or Tailscale IPv4 address. Choose **Vincular** to create an invitation. Your phone must be able to reach that address on TCP port `8768`.
 3. On Android, choose **Pair with Studio (HTTPS)** in the guide or Settings. If you already have saved computers, choose **Pair a computer** below the list. Scan the Studio QR with the camera, choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
 4. Select the paired address and check for a measured response time. Studio pairing is separate from classic LAN. The app will not switch to HTTP automatically.
 
@@ -32,7 +29,7 @@ If the certificate date is invalid, check both clocks and time zones. After a ne
 
 ## Classic LAN connection help
 
-For legacy pairing, choose **Usar LAN clásica (HTTP)…** on the computer and confirm. Use this mode only on a trusted network. If Studio is active on Android, explicitly return to standard connections under **Studio → Hosts** first.
+For legacy pairing, enable classic LAN (HTTP) on the computer if your agent supports it. Use this mode only on a trusted network. If Studio is active on Android, explicitly return to standard connections under **Studio → Hosts** first.
 
 **Computer missing from discovery?** Check that the agent is running and the network allows devices to reach one another. Guest Wi-Fi often isolates clients. Try the QR code if the network blocks broadcasts.
 
@@ -52,7 +49,7 @@ DeckBridge downloads the APK over HTTPS to its private cache and checks the size
 
 ## Studio 3.0
 
-Use **DeckBridge Agent 2.0.0** for Studio protocol v1. OBS, the app mixer and profile sync appear only when the agent reports support. Android 3.0 uses the same signing key as v2.0.1.
+OBS, the app mixer and profile sync appear only when DeckBridge Agent reports support.
 
 Open **Settings → Studio**. Select a pad to edit it, hold and drag to swap pads, or copy one to another page. Preview never sends actions. Use **Save** to apply the draft. The physical keypad follows the first nine positions; larger grids add touch controls.
 
@@ -60,7 +57,7 @@ Choose **Edit → Add button** to select an unused slot or grow the current grid
 
 **Profiles** lets you export, share, preview and restore a `.deckbridge` file. Save a named copy before experimenting. The file contains labels, text macros and artwork, so check it before sharing. It excludes computers, pairing credentials, OS permissions and calibration. **Restore previous deck** brings the last pre-save layout into preview.
 
-**Hosts** connects over pinned HTTPS. See the [desktop setup guide](https://github.com/JUANES545/DeckBridgeAgent/blob/v2.0.0/STUDIO.md) for local permissions, OBS and profile sharing.
+**Hosts** connects over pinned HTTPS. See the [desktop setup guide](https://github.com/JUANES545/DeckBridgeAgent#readme) for local permissions, OBS and profile sharing.
 
 To use a profile for a particular foreground app, enable active-app reporting in the agent, bring that app to the foreground and choose a saved profile under **Hosts**. Use **Fetch proposal** to review an MCP configuration. Neither fetching nor previewing it authorizes external steps.
 
