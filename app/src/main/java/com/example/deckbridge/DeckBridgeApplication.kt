@@ -1,6 +1,7 @@
 package com.example.deckbridge
 
 import android.app.Application
+import com.example.deckbridge.bluetooth.FunctionKeyboard
 import com.example.deckbridge.actions.HostDeliveryRouter
 import com.example.deckbridge.actions.LoggingActionDispatcher
 import com.example.deckbridge.domain.model.HostDeliveryChannel
@@ -22,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 class DeckBridgeApplication : Application() {
 
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    internal val functionKeyboard by lazy { FunctionKeyboard(this, applicationScope) }
 
     /**
      * True while MainActivity is in the foreground (between onResume and onStop, excluding
@@ -70,6 +72,7 @@ class DeckBridgeApplication : Application() {
             macCircuitBreaker = macCircuitBreaker,
             macBridgeServer = macBridgeServer,
             dataStore = deckBridgePreferences(),
+            sendFunctionKey = functionKeyboard::tap,
         )
         repository.refreshAttachedKeyboards()
 

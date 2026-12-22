@@ -81,6 +81,7 @@ import com.example.deckbridge.R
 import com.example.deckbridge.data.deck.DeckEditorIntentOption
 import com.example.deckbridge.data.deck.DeckGridEditorCatalog
 import com.example.deckbridge.data.deck.DeckGridIntentCodec
+import com.example.deckbridge.data.deck.FunctionKey
 import com.example.deckbridge.domain.PlatformActionResolver
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
@@ -266,6 +267,7 @@ private fun GridEditActionAndIconSection(
                 selectedIntentId = d.intentId,
                 onSelect = { viewModel.setIntentId(it) },
             )
+            FunctionKeyPicker(d) { selected -> viewModel.updateDraft { selected } }
         }
         DeckGridActionKind.COMBO -> {
             IntentChoiceCards(
@@ -477,6 +479,7 @@ private fun GridEditDeckPreviewCard(
     modifier: Modifier = Modifier,
 ) {
     val intent = DeckGridIntentCodec.intentFromPersisted(d)
+    val functionKey = FunctionKey.find(d.intentId)
     val resolved = PlatformActionResolver.resolve(intent, hostPlatform)
     val palette = previewTilePalettes[d.id.hashCode().absoluteValue % previewTilePalettes.size]
     val outerBrush = Brush.linearGradient(palette)
@@ -551,13 +554,13 @@ private fun GridEditDeckPreviewCard(
                 AssistPill(text = kindLabel(d.kind))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = resolved.intentDisplayName,
+                    text = if (functionKey != null) stringResource(R.string.hid_title) else resolved.intentDisplayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = resolved.shortcutDisplay,
+                    text = functionKey?.label ?: resolved.shortcutDisplay,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )

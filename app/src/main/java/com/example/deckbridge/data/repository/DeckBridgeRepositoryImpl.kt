@@ -19,6 +19,7 @@ import com.example.deckbridge.actions.ActionDispatcher
 import com.example.deckbridge.actions.HostDeliveryRouter
 import com.example.deckbridge.data.deck.DeckCatalog
 import com.example.deckbridge.data.deck.DeckGridDisplay
+import com.example.deckbridge.data.deck.FunctionKey
 import com.example.deckbridge.data.deck.DeckGridLayoutJson
 import com.example.deckbridge.data.deck.DeckGridMacroMapper
 import com.example.deckbridge.data.deck.DeckGridEditValidator
@@ -189,6 +190,7 @@ class DeckBridgeRepositoryImpl(
     private val macCircuitBreaker: LanCircuitBreaker,
     private val macBridgeServer: MacBridgeServer,
     private val dataStore: DataStore<Preferences>,
+    private val sendFunctionKey: (FunctionKey) -> Boolean,
 ) : DeckBridgeRepository {
 
     private val app = appContext.applicationContext
@@ -1838,6 +1840,16 @@ class DeckBridgeRepositoryImpl(
 
         val cell = snapshot.studioDeck?.pages?.pages?.getOrNull(snapshot.activeDeckPageIndex)
             ?.buttons?.find { it.id == buttonId }
+        if (cell != null) {
+            val key = FunctionKey.find(cell.intentId)
+            if (key != null) {
+                if (dashboardVisible.value && key.allows(cell, source, gesture)) {
+                    val sent = sendFunctionKey(key)
+                    _appState.update { it.copy(lastActionFailed = !sent) }
+                }
+                return
+            }
+        }
         if (cell?.folderPageId != null) {
             val page = requireNotNull(snapshot.studioDeck).pages.pages.indexOfFirst { grid -> grid.buttons.any { it.id == cell.folderPageId } }
             if (page >= 0 && gesture == "tap") externalScope.launch { setActiveDeckPage(page) }

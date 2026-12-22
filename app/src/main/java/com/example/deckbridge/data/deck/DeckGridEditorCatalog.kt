@@ -132,7 +132,7 @@ object DeckGridEditorCatalog {
             kind = safeKind,
             intentId = when (safeKind) {
                 DeckGridActionKind.TEXT -> "deck.intent.inject_text"
-                DeckGridActionKind.KEY -> base.intentId.takeIf { id -> keyOptions.any { it.intentId == id } }
+                DeckGridActionKind.KEY -> base.intentId.takeIf { id -> FunctionKey.find(id) != null || keyOptions.any { it.intentId == id } }
                     ?: DeckButtonIntent.SingleKey.Enter.intentId
                 DeckGridActionKind.COMBO -> base.intentId.takeIf { id -> comboOptions.any { it.intentId == id } }
                     ?: DeckButtonIntent.KeyboardChord.Paste.intentId

@@ -21,6 +21,7 @@ import com.example.deckbridge.R
 import com.example.deckbridge.data.deck.*
 import com.example.deckbridge.domain.deck.*
 import com.example.deckbridge.ui.deck.deckGridSlotGlyph
+import com.example.deckbridge.ui.deck.FunctionKeyPicker
 import com.example.deckbridge.ui.touchClick
 import com.example.deckbridge.studio.StudioConnection
 import com.example.deckbridge.studio.SequenceGrant
@@ -182,8 +183,9 @@ internal fun StudioBindings(
         }
     }
     if (cell.folderPageId != null) return
-    Text(stringResource(R.string.studio_edge_hint), style = MaterialTheme.typography.bodySmall)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val localKey = FunctionKey.find(cell.intentId) != null
+    if (!localKey) Text(stringResource(R.string.studio_edge_hint), style = MaterialTheme.typography.bodySmall)
+    if (!localKey) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf("tap" to R.string.studio_tap, "double" to R.string.studio_double, "long" to R.string.studio_long,
             "alternate" to R.string.studio_alternate, "press" to R.string.studio_press, "release" to R.string.studio_release).forEach { (key, label) ->
             FilterChip(key == gesture, touchClick { gesture = key; sequence = key != "tap" || key in cell.gestures },
@@ -195,7 +197,7 @@ internal fun StudioBindings(
                 label = { Text(stringResource(R.string.studio_sequence)) })
         }
     }
-    if (sequence) {
+    if (!localKey && sequence) {
         val status = connection.status
         val host = connection.selected
         Text(stringResource(R.string.studio_sequence_hint))
@@ -257,13 +259,14 @@ internal fun StudioBindings(
             }
         }
     }
+    if (localKey || (!sequence && gesture == "tap")) FunctionKeyPicker(cell, update)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         studioActions.forEach { opt ->
             FilterChip(
                 selected = !sequence && cell.intentId == opt.intentId,
-                enabled = !sequence || canAppend,
+                enabled = localKey || !sequence || canAppend,
                 onClick = touchClick {
-                    if (sequence) append(DeckStep(opt.intentId, waiting)) else {
+                    if (!localKey && sequence) append(DeckStep(opt.intentId, waiting)) else {
                         val kind = when (opt) {
                             in DeckGridEditorCatalog.mediaOptions -> DeckGridActionKind.MEDIA
                             in DeckGridEditorCatalog.keyOptions -> DeckGridActionKind.KEY

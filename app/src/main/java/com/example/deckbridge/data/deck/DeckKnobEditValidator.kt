@@ -22,6 +22,7 @@ object DeckKnobEditValidator {
 
     @StringRes
     private fun validateAction(action: DeckKnobActionPersisted): Int? {
+        if (FunctionKey.find(action.intentId) != null) return R.string.grid_edit_err_key_invalid
         val synthetic = DeckGridButtonPersisted(
             id = "_knob_binding",
             sortIndex = 0,

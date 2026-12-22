@@ -38,7 +38,9 @@ object DeckGridEditValidator {
                 if (cell.payload["literal"].orEmpty().isBlank()) return R.string.grid_edit_err_text_empty
             }
             DeckGridActionKind.KEY -> {
-                if (cell.intentId !in allowedKeyIntentIds) return R.string.grid_edit_err_key_invalid
+                if (cell.intentId !in allowedKeyIntentIds && FunctionKey.find(cell.intentId)?.accepts(cell) != true) {
+                    return R.string.grid_edit_err_key_invalid
+                }
             }
             DeckGridActionKind.COMBO -> {
                 if (cell.intentId !in allowedComboIntentIds) return R.string.grid_edit_err_combo_invalid

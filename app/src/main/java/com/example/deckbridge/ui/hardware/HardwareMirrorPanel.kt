@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
+import com.example.deckbridge.data.deck.FunctionKey
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import kotlinx.coroutines.delay
@@ -194,7 +195,8 @@ fun HardwareMirrorPanel(
                         }.takeIf { !folder && !edge && "tap" !in gestures && slot.deckButtonId.isNotBlank() }
                         val statusLabel = when (cell?.intentId) {
                             "deck.intent.media.vol_up", "deck.intent.media.vol_down" -> status?.volume?.let { "$it%" }
-                            else -> indicator?.let { stringResource(it.label) }
+                            else -> cell?.let { FunctionKey.find(it.intentId) }?.let { "Bluetooth · ${it.label}" }
+                                ?: indicator?.let { stringResource(it.label) }
                         }
                         PadKeyTile(
                             slot = slot,

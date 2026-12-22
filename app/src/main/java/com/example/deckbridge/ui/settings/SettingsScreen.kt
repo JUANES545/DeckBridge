@@ -23,6 +23,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.deckbridge.DeckBridgeApplication
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -226,6 +230,7 @@ fun SettingsScreen(
                         keyboardStatusLabel(state.physicalKeyboard.state),
                     ) {
                         KeyboardHostCompactCard(state)
+                        FunctionKeyboardSettings()
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                             val context = LocalContext.current
                             val permission = Manifest.permission.BLUETOOTH_CONNECT
@@ -694,6 +699,49 @@ private fun SlotCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun FunctionKeyboardSettings() {
+    val context = LocalContext.current
+    if (Build.VERSION.SDK_INT < 28) {
+        Text(stringResource(R.string.hid_unsupported))
+        return
+    }
+    val keyboard = (context.applicationContext as DeckBridgeApplication).functionKeyboard
+    val state by keyboard.state.collectAsStateWithLifecycle()
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) keyboard.refresh()
+    }
+    SettingsSwitch(
+        stringResource(R.string.hid_title), state.enabled, { enabled ->
+            keyboard.enable(enabled)
+            if (enabled && Build.VERSION.SDK_INT >= 31 &&
+                context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+            ) request.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        }, hint = stringResource(R.string.hid_hint),
+    )
+    if (!state.enabled && state.message != R.string.hid_storage) return
+    val host = state.selected?.let { state.hosts[it] }
+    Text(
+        listOfNotNull(stringResource(state.message), host).joinToString(" · "),
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
+    if (!state.enabled) return
+    if (state.selected != null || state.message == R.string.hid_registering) {
+        OutlinedButton(onClick = touchClick { keyboard.disconnect() }) { Text(stringResource(R.string.hid_disconnect)) }
+    } else {
+        val settings = android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
+        if (settings.resolveActivity(context.packageManager) != null) {
+            OutlinedButton(onClick = touchClick { context.startActivity(settings) }) { Text(stringResource(R.string.hid_pair)) }
+        }
+        OutlinedButton(onClick = touchClick { keyboard.refresh() }) { Text(stringResource(R.string.hid_refresh)) }
+        state.hosts.forEach { (address, label) ->
+            OutlinedButton(onClick = touchClick { keyboard.select(address) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.hid_connect, label))
+            }
         }
     }
 }
