@@ -14,6 +14,8 @@ In a compatible [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#rea
 
 Each direct pad stores `"kind":"key"`, a lowercase `intentId` from `deck.intent.key.f1` through `deck.intent.key.f24`, and `"payload":{}`. Function keys cannot be steps, gestures, toggles, folders or knob bindings. Preview, profile changes, physical controls and reconnects do not send them. A live tap sends a single Bluetooth keyboard press and release to the [manually selected device](../README.md#bluetooth-function-keys-f1f24). No key goes to Studio, classic LAN or Mac Bridge, even on failure. A successful Bluetooth send does not confirm that the focused app acted on the key.
 
+F10 stays down for 100 ms so apps that poll keyboard state can detect it. During that pulse, DeckBridge rejects other function-key taps rather than queuing them. All other function keys release immediately. Closing the keyboard cancels the timer and attempts to release F10 on the original connection.
+
 ### Identifying live pads with UI Automator
 
 Use an uncompressed UI Automator hierarchy for `com.example.deckbridge` while the live deck is in the foreground. With a confirmed Bluetooth keyboard connection, Compose exposes these `resource-id` values without a package prefix:

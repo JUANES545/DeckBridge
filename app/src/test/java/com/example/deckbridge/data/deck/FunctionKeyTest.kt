@@ -1,6 +1,6 @@
 package com.example.deckbridge.data.deck
 
-import com.example.deckbridge.bluetooth.KeyboardReports
+import com.example.deckbridge.bluetooth.KeyboardPulse
 import com.example.deckbridge.bluetooth.KeyboardState
 import com.example.deckbridge.ui.hardware.hidPadTag
 import com.example.deckbridge.domain.deck.DeckGridActionKind
@@ -76,10 +76,14 @@ class FunctionKeyTest {
     }
 
     @Test fun keyboardUsageRangesAndNeutralRelease() {
+        var pending: Runnable? = null
+        val pulse = KeyboardPulse({ task, _ -> pending = task; true }, {}, { fail() })
         val usages = (0x3a..0x45) + (0x68..0x73)
         FunctionKey.all.forEachIndexed { index, key ->
             val reports = mutableListOf<ByteArray>()
-            assertTrue(KeyboardReports.tap(key) { reports.add(it) })
+            assertTrue(pulse.tap(key) { reports.add(it) })
+            pending?.run()
+            pending = null
             assertEquals(2, reports.size)
             assertArrayEquals(byteArrayOf(0, 0, usages[index].toByte(), 0, 0, 0, 0, 0), reports.first())
             assertArrayEquals(ByteArray(8), reports.last())
@@ -87,12 +91,13 @@ class FunctionKeyTest {
     }
 
     @Test fun failedReportsRetryOnlyReleaseAndNeverReplayTheKey() {
+        val pulse = KeyboardPulse({ _, _ -> false }, {}, {})
         val reports = mutableListOf<ByteArray>()
-        assertFalse(KeyboardReports.tap(FunctionKey.all.last()) { reports.add(it); false })
+        assertFalse(pulse.tap(FunctionKey.all.last()) { reports.add(it); false })
         assertEquals(listOf(0x73, 0, 0), reports.map { it[2].toInt() })
         reports.clear()
         assertThrows(SecurityException::class.java) {
-            KeyboardReports.tap(FunctionKey.all.first()) {
+            pulse.tap(FunctionKey.all.first()) {
                 reports.add(it)
                 if (reports.size == 1) throw SecurityException()
                 true

@@ -36,4 +36,59 @@ class KeyboardPulseTest {
         }
         assertTrue(tasks.isEmpty())
     }
+
+    @Test fun competingTapsCannotShortenExtendOrReplayAPulse() {
+        assertTrue(pulse.tap(f10, ::send))
+        val stale = tasks.keys.single()
+        advance(60)
+        assertFalse(pulse.tap(f10, ::send))
+        assertFalse(pulse.tap(FunctionKey.all.first(), ::send))
+        assertEquals(0, failures)
+        advance(40)
+        assertTrue(pulse.tap(f10, ::send))
+        stale.run()
+        advance(100)
+        assertEquals(listOf(0L to 0x43, 100L to 0, 100L to 0x43, 200L to 0), events)
+    }
+
+    @Test fun disconnectReleasesOriginalHostAndInvalidatesQueuedTask() {
+        pulse.tap(f10, ::send)
+        val stale = tasks.keys.single()
+        advance(30)
+        assertTrue(pulse.close())
+        assertTrue(tasks.isEmpty())
+        assertTrue(pulse.close())
+        assertFalse(pulse.tap(f10, ::send))
+        val other = mutableListOf<Int>()
+        val next = KeyboardPulse({ task, delay -> tasks[task] = now + delay; true }, {}, { fail() })
+        next.tap(f10) { other.add(it[2].toInt()) }
+        stale.run()
+        assertEquals(listOf(0x43), other)
+        advance(100)
+        assertEquals(listOf(0x43, 0), other)
+        assertEquals(listOf(0L to 0x43, 30L to 0), events)
+    }
+
+    @Test fun failedDownOrRejectedTimerReleasesImmediately() {
+        assertFalse(pulse.tap(f10) { send(it); it[2].toInt() == 0 })
+        assertTrue(tasks.isEmpty())
+        val rejected = KeyboardPulse({ _, _ -> false }, {}, { failures++ })
+        assertFalse(rejected.tap(f10, ::send))
+        assertEquals(2, failures)
+        assertEquals(listOf(0x43, 0, 0x43, 0), events.map { it.second })
+    }
+
+    @Test fun failedReleaseRetriesOnlyTheNeutralReport() {
+        assertTrue(pulse.tap(f10) { send(it); it[2].toInt() != 0 })
+        advance(100)
+        assertEquals(1, failures)
+        assertEquals(listOf(0L to 0x43, 100L to 0, 100L to 0), events)
+    }
+
+    @Test fun permissionLossOnReleaseDoesNotEscapeTheTimer() {
+        assertTrue(pulse.tap(f10) { if (it[2].toInt() == 0) throw SecurityException() else send(it) })
+        advance(100)
+        assertEquals(1, failures)
+        assertTrue(tasks.isEmpty())
+    }
 }

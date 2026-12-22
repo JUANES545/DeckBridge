@@ -23,6 +23,9 @@ internal class HidSession(
 ) : BluetoothHidDevice.Callback(), BluetoothProfile.ServiceListener {
     private val adapter = app.getSystemService(BluetoothManager::class.java)?.adapter
     private val handler = Handler(app.mainLooper)
+    private val pulse = KeyboardPulse(handler::postDelayed, handler::removeCallbacks) { error ->
+        fail(if (error == null) R.string.hid_lost else R.string.hid_permission)
+    }
     private var proxy: BluetoothHidDevice? = null
     private var pending = false
     private var registered = false
@@ -111,6 +114,7 @@ internal class HidSession(
         if (!registered || device != selected) return@guarded
         when (state) {
             BluetoothProfile.STATE_CONNECTING -> {
+                if (pulse.holdingF10) return@guarded fail(R.string.hid_lost)
                 connected = false
                 refresh()
             }
@@ -160,8 +164,7 @@ internal class HidSession(
             if (host.bondState != BluetoothDevice.BOND_BONDED ||
                 hid.getConnectionState(host) != BluetoothProfile.STATE_CONNECTED
             ) return@guarded fail(R.string.hid_lost)
-            sent = KeyboardReports.tap(key) { hid.sendReport(host, 0, it) }
-            if (!sent) fail(R.string.hid_lost)
+            sent = pulse.tap(key) { hid.sendReport(host, 0, it) }
         }
         return sent
     }
@@ -169,12 +172,16 @@ internal class HidSession(
     fun close() {
         closed = true
         handler.removeCallbacks(timeout)
+        try {
+            if (!pulse.close()) DeckBridgeLog.state("HID release not accepted during cleanup")
+        } catch (_: SecurityException) {
+            DeckBridgeLog.state("HID permission revoked before release")
+        }
         val hid = proxy ?: return
         proxy = null
         try {
             val host = selected
             if (registered && host != null) {
-                if (connected) hid.sendReport(host, 0, KeyboardReports.neutral())
                 hid.disconnect(host)
             }
             if (registered || pending) hid.unregisterApp()

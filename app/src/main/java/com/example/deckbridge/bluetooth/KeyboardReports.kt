@@ -17,15 +17,5 @@ internal object KeyboardReports {
 
     fun neutral() = ByteArray(8)
 
-    // One synchronous pulse. Never retry a key down, even if its delivery is uncertain.
-    fun tap(key: FunctionKey, send: (ByteArray) -> Boolean): Boolean {
-        val down: Boolean
-        val released: Boolean
-        try {
-            down = send(neutral().apply { this[2] = key.usage })
-        } finally {
-            released = send(neutral()) || send(neutral())
-        }
-        return down && released
-    }
+    fun down(key: FunctionKey) = neutral().apply { this[2] = key.usage }
 }
