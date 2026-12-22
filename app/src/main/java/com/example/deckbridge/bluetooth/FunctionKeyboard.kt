@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import com.example.deckbridge.R
 import com.example.deckbridge.data.deck.FunctionKey
+import com.example.deckbridge.logging.DeckBridgeLog
 import com.example.deckbridge.data.preferences.deckBridgePreferences
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -108,7 +109,14 @@ internal class FunctionKeyboard(private val app: Context, private val scope: Cor
     }
 
     fun tap(key: FunctionKey): Boolean {
-        if (Build.VERSION.SDK_INT >= 28 && visible && state.value.enabled && session?.tap(key) == true) return true
+        val active = session
+        when {
+            Build.VERSION.SDK_INT < 28 -> if (key.number == 10) DeckBridgeLog.f10("reject=unsupported")
+            !visible -> if (key.number == 10) DeckBridgeLog.f10("reject=background")
+            !state.value.enabled -> if (key.number == 10) DeckBridgeLog.f10("reject=disabled")
+            active == null -> if (key.number == 10) DeckBridgeLog.f10("reject=no_session")
+            active.tap(key) -> return true
+        }
         Toast.makeText(app, R.string.hid_not_sent, Toast.LENGTH_SHORT).show()
         return false
     }

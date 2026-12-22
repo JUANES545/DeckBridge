@@ -7,51 +7,73 @@ internal class KeyboardPulse(
     private val cancel: (Runnable) -> Unit,
     private val onFailure: (SecurityException?) -> Unit,
 ) {
-    // All calls run on the session's main looper. A second tap must not replace the pending release.
-    private var pending: Release? = null
-    val holdingF10 get() = pending != null
+    // Both phases run on the session's main looper. Each timer owns only its original host.
+    private var pending: Runnable? = null
+    private var held: FunctionKey? = null
+    private var sender: ((ByteArray) -> Boolean)? = null
+    val busy get() = pending != null
     private var closed = false
 
-    private inner class Release(val send: (ByteArray) -> Boolean) : Runnable {
-        fun neutral() = send(KeyboardReports.neutral()) || send(KeyboardReports.neutral())
+    fun inputReport() = held?.let(KeyboardReports::down) ?: KeyboardReports.neutral()
 
-        override fun run() {
-            if (pending !== this) return
-            pending = null
-            try {
-                if (!neutral()) onFailure(null)
-            } catch (error: SecurityException) {
-                onFailure(error)
+    private fun later(delay: Long, action: () -> Boolean): Boolean {
+        val task = object : Runnable {
+            override fun run() {
+                if (closed || pending !== this) return
+                pending = null
+                val ok = try {
+                    action()
+                } catch (error: SecurityException) {
+                    return onFailure(error)
+                }
+                if (!ok) onFailure(null)
             }
         }
+        if (!schedule(task, delay)) return false
+        pending = task
+        return true
     }
 
     fun tap(key: FunctionKey, send: (ByteArray) -> Boolean): Boolean {
-        if (closed || pending != null) return false
-        val release = Release(send)
+        if (closed || busy) return false
+        val accepted = if (key.number == 10) {
+            // Wake a sleeping Bluetooth link before starting the actual press.
+            send(KeyboardReports.neutral()) && later(280L) { press(key, send) }
+        } else press(key, send)
+        if (!accepted) onFailure(null)
+        return accepted
+    }
+
+    private fun press(key: FunctionKey, send: (ByteArray) -> Boolean): Boolean {
+        held = key
+        sender = send
         var delayed = false
         val accepted: Boolean
         val released: Boolean
         try {
             val down = send(KeyboardReports.down(key))
             accepted = if (down && key.number == 10) {
-                delayed = schedule(release, 100L)
-                if (delayed) pending = release
+                delayed = later(100L, ::release)
                 delayed
             } else down
         } finally {
-            released = delayed || release.neutral()
+            released = delayed || release()
         }
-        if (accepted && released) return true
-        onFailure(null)
-        return false
+        return accepted && released
+    }
+
+    private fun release(): Boolean {
+        val send = sender ?: return true
+        held = null
+        sender = null
+        return send(KeyboardReports.neutral()) || send(KeyboardReports.neutral())
     }
 
     fun close(): Boolean {
         closed = true
-        val release = pending ?: return true
+        val task = pending
         pending = null
-        cancel(release)
-        return release.neutral()
+        if (task != null) cancel(task)
+        return release()
     }
 }

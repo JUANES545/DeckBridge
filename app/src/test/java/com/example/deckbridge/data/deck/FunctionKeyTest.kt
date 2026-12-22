@@ -82,6 +82,10 @@ class FunctionKeyTest {
         FunctionKey.all.forEachIndexed { index, key ->
             val reports = mutableListOf<ByteArray>()
             assertTrue(pulse.tap(key) { reports.add(it) })
+            if (key.number == 10) {
+                assertArrayEquals(ByteArray(8), reports.removeAt(0))
+                requireNotNull(pending).run()
+            }
             pending?.run()
             pending = null
             assertEquals(2, reports.size)

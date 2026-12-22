@@ -1828,23 +1828,31 @@ class DeckBridgeRepositoryImpl(
         // reachable regardless of timing.
         val activePageButtons = snapshot.deckPages.getOrNull(snapshot.activeDeckPageIndex)
             ?: snapshot.macroButtons
+        val cell = snapshot.studioDeck?.pages?.pages?.getOrNull(snapshot.activeDeckPageIndex)
+            ?.buttons?.find { it.id == buttonId }
+        val traceF10 = cell != null && FunctionKey.find(cell.intentId)?.number == 10
+        if (traceF10) DeckBridgeLog.f10("dispatch dashboard=${dashboardVisible.value} automatic=${snapshot.automaticProfile != null}")
         val button = activePageButtons.find { it.id == buttonId }
             ?: snapshot.deckPages.asSequence().flatten().find { it.id == buttonId }
-            ?: return
+            ?: run {
+                if (traceF10) DeckBridgeLog.f10("reject=missing_button")
+                return
+            }
         if (!button.enabled || !button.visible) {
-            DeckBridgeLog.ui("deckTile id=$buttonId disabled — ignored")
+            if (traceF10) DeckBridgeLog.f10("reject=disabled_or_hidden")
+            else DeckBridgeLog.ui("deckTile id=$buttonId disabled — ignored")
             return
         }
         val physicalKeyLabel =
             snapshot.physicalBindingsPreview.firstOrNull { it.macroButtonId == buttonId }?.keyLabel
 
-        val cell = snapshot.studioDeck?.pages?.pages?.getOrNull(snapshot.activeDeckPageIndex)
-            ?.buttons?.find { it.id == buttonId }
         if (cell != null) {
             val key = FunctionKey.find(cell.intentId)
             if (key != null) {
-                if (dashboardVisible.value && key.allows(cell, source, gesture)) {
-                    if (!sendFunctionKey(key)) showActionFailure()
+                when {
+                    !dashboardVisible.value -> if (traceF10) DeckBridgeLog.f10("reject=dashboard_inactive")
+                    !key.allows(cell, source, gesture) -> if (traceF10) DeckBridgeLog.f10("reject=not_direct_tap")
+                    !sendFunctionKey(key) -> showActionFailure()
                 }
                 return
             }

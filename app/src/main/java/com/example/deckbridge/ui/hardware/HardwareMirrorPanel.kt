@@ -24,6 +24,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import com.example.deckbridge.logging.DeckBridgeLog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -196,6 +200,8 @@ fun HardwareMirrorPanel(
                         val slot = slots[idx]
                         val cell = grid?.buttons?.getOrNull(idx)
                         val hidTag = hidPadTag(exposeHidKeys && onPadCellTapped != null, cell, slot.deckButtonId)
+                        val traceF10 = onPadCellTapped != null && cell != null && cell.id == slot.deckButtonId &&
+                            FunctionKey.find(cell.intentId)?.number == 10
                         val gestures = cell?.gestures.orEmpty()
                         val folder = cell?.folderPageId != null
                         val edge = "press" in gestures || "release" in gestures
@@ -233,7 +239,10 @@ fun HardwareMirrorPanel(
                             deckActiveId = deckHighlight?.buttonId,
                             useControlSurfaceStyle = chrome == MirrorPanelChrome.Dashboard,
                             onDeckTapped = if (onPadCellTapped != null && slot.deckButtonId.isNotBlank()) {
-                                { onPadCellTapped(slot.deckButtonId) }
+                                {
+                                    if (traceF10) DeckBridgeLog.f10("pad_click")
+                                    onPadCellTapped(slot.deckButtonId)
+                                }
                             } else {
                                 null
                             },
@@ -248,7 +257,14 @@ fun HardwareMirrorPanel(
                                 }
                             },
                             tokens = tokens,
-                            modifier = Modifier.size(side).then(if (hidTag != null) Modifier.testTag(hidTag) else Modifier),
+                            modifier = Modifier.size(side)
+                                .then(if (hidTag != null) Modifier.testTag(hidTag) else Modifier)
+                                .then(if (traceF10) Modifier.pointerInput(slot.deckButtonId) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        DeckBridgeLog.f10("pad_down")
+                                    }
+                                } else Modifier),
                         )
                     }
                 }

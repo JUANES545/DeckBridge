@@ -28,6 +28,11 @@ import com.example.deckbridge.domain.hardware.HardwareMirrorHighlight
 object DeckBridgeLog {
     const val TAG = "DeckBridge"
 
+    // Logcat only. Never include button IDs, labels, device information or report bytes.
+    internal fun f10(event: String) {
+        Log.i(TAG, "[F10] $event")
+    }
+
     private fun priorityLabel(priority: Int): String = when (priority) {
         Log.VERBOSE -> "VERBOSE"
         Log.DEBUG -> "DEBUG"

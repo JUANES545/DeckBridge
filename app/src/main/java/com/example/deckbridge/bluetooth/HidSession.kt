@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Handler
+import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import com.example.deckbridge.R
 import com.example.deckbridge.data.deck.FunctionKey
@@ -114,7 +115,7 @@ internal class HidSession(
         if (!registered || device != selected) return@guarded
         when (state) {
             BluetoothProfile.STATE_CONNECTING -> {
-                if (pulse.holdingF10) return@guarded fail(R.string.hid_lost)
+                if (pulse.busy) return@guarded fail(R.string.hid_lost)
                 connected = false
                 refresh()
             }
@@ -133,7 +134,10 @@ internal class HidSession(
     override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) = guarded {
         if (!registered) return@guarded
         val report = when (type) {
-            BluetoothHidDevice.REPORT_TYPE_INPUT -> KeyboardReports.neutral()
+            BluetoothHidDevice.REPORT_TYPE_INPUT -> if (device == selected && pulse.busy) {
+                DeckBridgeLog.f10("get_report=input")
+                pulse.inputReport()
+            } else KeyboardReports.neutral()
             BluetoothHidDevice.REPORT_TYPE_OUTPUT -> byteArrayOf(leds)
             else -> null
         }
@@ -156,22 +160,58 @@ internal class HidSession(
     }
 
     fun tap(key: FunctionKey): Boolean {
-        var sent = false
-        guarded {
-            val host = selected ?: return@guarded
-            val hid = proxy ?: return@guarded
-            if (!registered || !connected) return@guarded
-            if (host.bondState != BluetoothDevice.BOND_BONDED ||
-                hid.getConnectionState(host) != BluetoothProfile.STATE_CONNECTED
-            ) return@guarded fail(R.string.hid_lost)
-            sent = pulse.tap(key) { hid.sendReport(host, 0, it) }
+        val trace = key.number == 10
+        fun reject(reason: String): Boolean {
+            if (trace) DeckBridgeLog.f10("reject=$reason")
+            return false
         }
-        return sent
+        if (closed) return reject("closed")
+        val host = selected ?: return reject("no_selection")
+        val hid = proxy ?: return reject("no_proxy")
+        if (!registered) return reject("not_registered")
+        if (!connected) return reject("not_connected")
+        if (pulse.busy) return reject("pulse_busy")
+        try {
+            val bonded = host.bondState == BluetoothDevice.BOND_BONDED
+            if (!bonded || hid.getConnectionState(host) != BluetoothProfile.STATE_CONNECTED) {
+                fail(R.string.hid_lost)
+                return reject(if (bonded) "link_lost" else "not_bonded")
+            }
+            if (!trace) return pulse.tap(key) { hid.sendReport(host, 0, it) }
+            val start = SystemClock.elapsedRealtime()
+            var waking = true
+            val accepted = pulse.tap(key) send@{ report ->
+                val down = report[2].toInt() != 0
+                val phase = when {
+                    waking -> "wake"
+                    down -> "down"
+                    else -> "release"
+                }
+                waking = false
+                try {
+                    if (down && (closed || !registered || !connected || selected != host ||
+                            host.bondState != BluetoothDevice.BOND_BONDED ||
+                            hid.getConnectionState(host) != BluetoothProfile.STATE_CONNECTED)
+                    ) return@send reject("link_changed")
+                    hid.sendReport(host, 0, report).also {
+                        DeckBridgeLog.f10("$phase sendReport=$it elapsedMs=${SystemClock.elapsedRealtime() - start}")
+                    }
+                } catch (error: SecurityException) {
+                    DeckBridgeLog.f10("$phase reject=permission elapsedMs=${SystemClock.elapsedRealtime() - start}")
+                    throw error
+                }
+            }
+            return accepted || reject("pulse_failed")
+        } catch (_: SecurityException) {
+            fail(R.string.hid_permission)
+            return reject("permission")
+        }
     }
 
     fun close() {
         closed = true
         handler.removeCallbacks(timeout)
+        if (pulse.busy) DeckBridgeLog.f10("cancel=session_closed")
         try {
             if (!pulse.close()) DeckBridgeLog.state("HID release not accepted during cleanup")
         } catch (_: SecurityException) {
