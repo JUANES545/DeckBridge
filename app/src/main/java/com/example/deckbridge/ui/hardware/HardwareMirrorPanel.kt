@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.onClick
 import com.example.deckbridge.data.deck.FunctionKey
+import androidx.compose.ui.platform.testTag
+import com.example.deckbridge.domain.deck.DeckGridButtonPersisted
+import com.example.deckbridge.domain.model.ButtonTriggerSource
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import kotlinx.coroutines.delay
@@ -117,6 +120,12 @@ import com.example.deckbridge.domain.hardware.HardwareHighlightKind
 import com.example.deckbridge.domain.hardware.HardwareMirrorHighlight
 import com.example.deckbridge.domain.hardware.KnobMirrorRotationAccum
 
+internal fun hidPadTag(live: Boolean, cell: DeckGridButtonPersisted?, buttonId: String): String? {
+    if (!live || cell == null || buttonId.isBlank() || cell.id != buttonId) return null
+    val key = FunctionKey.find(cell.intentId) ?: return null
+    return if (key.allows(cell, ButtonTriggerSource.TOUCH, "tap")) "deckbridge_hid_f${key.number}" else null
+}
+
 @Composable
 fun HardwareMirrorPanel(
     calibration: HardwareCalibrationConfig?,
@@ -144,6 +153,7 @@ fun HardwareMirrorPanel(
     style: DeckStyle = DeckStyle(),
     onGesture: ((String, String) -> Unit)? = null,
     toggled: Set<String> = emptySet(),
+    exposeHidKeys: Boolean = false,
 ) {
     val tokens = layoutDensity.toTokens()
     val useKnobColumnFixedSpacing = tokens.knobColumnInterItemSpacing.value > 0f
@@ -185,6 +195,7 @@ fun HardwareMirrorPanel(
                         val idx = r * columns + c
                         val slot = slots[idx]
                         val cell = grid?.buttons?.getOrNull(idx)
+                        val hidTag = hidPadTag(exposeHidKeys && onPadCellTapped != null, cell, slot.deckButtonId)
                         val gestures = cell?.gestures.orEmpty()
                         val folder = cell?.folderPageId != null
                         val edge = "press" in gestures || "release" in gestures
@@ -237,7 +248,7 @@ fun HardwareMirrorPanel(
                                 }
                             },
                             tokens = tokens,
-                            modifier = Modifier.size(side),
+                            modifier = Modifier.size(side).then(if (hidTag != null) Modifier.testTag(hidTag) else Modifier),
                         )
                     }
                 }

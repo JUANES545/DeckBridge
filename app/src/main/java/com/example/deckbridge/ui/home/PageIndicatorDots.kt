@@ -3,6 +3,7 @@ package com.example.deckbridge.ui.home
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.semantics
 import com.example.deckbridge.R
 import com.example.deckbridge.ui.touchClick
@@ -85,7 +86,11 @@ fun PageIndicatorDots(
         Box(
             modifier = Modifier
                 .size(DOT_TOUCH_TARGET)
-                .semantics { contentDescription = label; selected = active }
+                .semantics {
+                    contentDescription = label
+                    selected = active
+                    testTag = "deckbridge_page_${page + 1}"
+                }
                 .combinedClickable(
                     interactionSource = interactionSource,
                     indication = ripple(bounded = false, radius = 16.dp),

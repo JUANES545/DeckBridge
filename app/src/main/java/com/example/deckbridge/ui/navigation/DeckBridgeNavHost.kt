@@ -3,6 +3,8 @@ package com.example.deckbridge.ui.navigation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -80,7 +82,7 @@ fun DeckBridgeNavHost(
         startDestination = startDestination,
         modifier = modifier,
     ) {
-        composable(DeckBridgeDestinations.HOME) {
+        composable(DeckBridgeDestinations.HOME) { entry ->
             LifecycleResumeEffect(repository) {
                 repository.showStudioDashboard(true)
                 onPauseOrDispose { repository.showStudioDashboard(false) }
@@ -90,8 +92,11 @@ fun DeckBridgeNavHost(
             val updateState by viewModel.updateState.collectAsStateWithLifecycle()
             val context = LocalContext.current
             val defaultKnobIds = remember { listOf("knob_top", "knob_middle", "knob_bottom") }
+            val keyboard by (context.applicationContext as DeckBridgeApplication).functionKeyboard.state.collectAsStateWithLifecycle()
+            val lifecycle by entry.lifecycle.currentStateAsState()
             HomeScreen(
                 state = state,
+                hidHostTag = keyboard.hostTag.takeIf { lifecycle == Lifecycle.State.RESUMED },
                 updateState = updateState,
                 onUpdateTapped = viewModel::onUpdateTapped,
                 onUpdatePermissionTapped = { viewModel.onUpdatePermissionTapped(context) },

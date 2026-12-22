@@ -89,7 +89,7 @@ internal class HidSession(
             hosts.isEmpty() -> R.string.hid_empty
             else -> R.string.hid_choose
         }
-        publish(KeyboardState(true, message, hosts, target?.address))
+        publish(KeyboardState(true, message, hosts, target?.address, connected))
     }
 
     fun select(address: String) = guarded {
@@ -110,6 +110,10 @@ internal class HidSession(
     override fun onConnectionStateChanged(device: BluetoothDevice, state: Int) = guarded {
         if (!registered || device != selected) return@guarded
         when (state) {
+            BluetoothProfile.STATE_CONNECTING -> {
+                connected = false
+                refresh()
+            }
             BluetoothProfile.STATE_CONNECTED -> {
                 handler.removeCallbacks(timeout)
                 connected = true

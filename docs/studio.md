@@ -14,6 +14,16 @@ In a compatible [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#rea
 
 Each direct pad stores `"kind":"key"`, a lowercase `intentId` from `deck.intent.key.f1` through `deck.intent.key.f24`, and `"payload":{}`. Function keys cannot be steps, gestures, toggles, folders or knob bindings. Preview, profile changes, physical controls and reconnects do not send them. A live tap sends a single Bluetooth keyboard press and release to the [manually selected device](../README.md#bluetooth-function-keys-f1f24). No key goes to Studio, classic LAN or Mac Bridge, even on failure. A successful Bluetooth send does not confirm that the focused app acted on the key.
 
+### Identifying live pads with UI Automator
+
+Use an uncompressed UI Automator hierarchy for `com.example.deckbridge` while the live deck is in the foreground. With a confirmed Bluetooth keyboard connection, Compose exposes these `resource-id` values without a package prefix:
+
+- `deckbridge_hid_host_8bb6` on the deck container for a selected address ending in `8B:B6`. The four lowercase hex digits are a cross-check, not a unique device identity.
+- `deckbridge_page_1`, `deckbridge_page_2`, … on the page selectors. Page numbers start at one. Check `selected="true"` and wait for the page transition to finish before reading again.
+- `deckbridge_hid_f1` through `deckbridge_hid_f24` on enabled, visible direct pads on the active page. The action determines the ID, not the pad name.
+
+Before a tap, read the tree again and require exactly one expected host and one matching clickable pad beneath it. Stop if either is missing or ambiguous. Do not infer a key from text or reuse coordinates across page or connection changes. These IDs add no remote command interface.
+
 ## File boundary
 
 The UTF-8 JSON file has a 1 MiB limit, `format: "deckbridge"`, `version: 1`, `name` and `deck`. The deck uses `schemaVersion: 4`, zero-based `activePageIndex`, 1–10 pages, three shared `knobs`, and optional `profileName` and `style`. Each page has 1–6 `columns` and `rows`, with one button per cell in row-major order. Omitted dimensions default to 3. The [media fixture](../app/src/test/resources/Media.deckbridge) and [image fixture](../app/src/test/resources/studio-roundtrip.deckbridge) exercise desktop interoperability.

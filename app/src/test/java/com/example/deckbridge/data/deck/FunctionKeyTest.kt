@@ -1,6 +1,8 @@
 package com.example.deckbridge.data.deck
 
 import com.example.deckbridge.bluetooth.KeyboardReports
+import com.example.deckbridge.bluetooth.KeyboardState
+import com.example.deckbridge.ui.hardware.hidPadTag
 import com.example.deckbridge.domain.deck.DeckGridActionKind
 import com.example.deckbridge.domain.deck.DeckStep
 import com.example.deckbridge.domain.model.ButtonTriggerSource
@@ -29,6 +31,27 @@ class FunctionKeyTest {
         }
     }
 
+    @Test fun hostIdentifierRequiresAConfirmedSelectedDeviceAndExposesOnlyItsSuffix() {
+        val address = "00:11:22:33:8B:B6"
+        val state = KeyboardState(enabled = true, hosts = mapOf(address to "Computer"), selected = address, connected = true)
+        assertEquals("deckbridge_hid_host_8bb6", state.hostTag)
+        assertNull(state.copy(connected = false).hostTag)
+        assertNull(state.copy(enabled = false).hostTag)
+        assertNull(state.copy(selected = null).hostTag)
+        assertNull(state.copy(hosts = emptyMap()).hostTag)
+        assertNull(state.copy(selected = "invalid", hosts = mapOf("invalid" to address)).hostTag)
+    }
+
+    @Test fun livePadIdentifiersFollowActionsNotLabelsOrPositions() {
+        deck.pages.pages.flatMap { it.sortedButtons() }.forEachIndexed { index, cell ->
+            val renamed = cell.copy(label = "F10", id = "custom")
+            assertEquals("deckbridge_hid_f${index + 1}", hidPadTag(true, renamed, "custom"))
+            assertNull(hidPadTag(false, cell, cell.id))
+            assertNull(hidPadTag(true, cell, "other"))
+            assertNull(hidPadTag(true, cell.copy(intentId = "deck.intent.key.enter"), cell.id))
+        }
+    }
+
     @Test fun onlyAnExplicitVisibleTapCanSend() {
         val button = deck.pages.activePage.buttons.first()
         val key = FunctionKey.all.first()
@@ -42,6 +65,7 @@ class FunctionKeyTest {
             button.copy(folderPageId = "f2"), button.copy(payload = mapOf("literal" to "F9")),
             button.copy(gestures = mapOf("tap" to listOf(DeckStep("deck.intent.media.mute")))))) {
             assertFalse(key.allows(cell, ButtonTriggerSource.TOUCH, "tap"))
+            assertNull(hidPadTag(true, cell, cell.id))
         }
         for (suffix in listOf("F1", "f01", "f0", "f25", "f1 ")) {
             assertNotNull(DeckGridEditValidator.validate(button.copy(intentId = "deck.intent.key.$suffix")))

@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 
 package com.example.deckbridge.ui.home
 
@@ -90,6 +90,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -145,6 +147,7 @@ fun HomeScreen(
     onReorderPage: (List<Int>) -> Unit = {},
     onUpdatePageName: (index: Int, name: String?) -> Unit = { _, _ -> },
     onDeleteAudioPage: () -> Unit = {},
+    hidHostTag: String? = null,
 ) {
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -200,6 +203,7 @@ fun HomeScreen(
 
     // ── Page management sheet ─────────────────────────────────────────────────
     var showPageSheet by rememberSaveable { mutableStateOf(false) }
+    val liveHost = hidHostTag.takeUnless { showPageSheet || displayedPage != state.activeDeckPageIndex }
     val pageSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var bannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -223,6 +227,12 @@ fun HomeScreen(
         Box(
             Modifier
                 .padding(innerPadding)
+                .semantics {
+                    if (liveHost != null) {
+                        testTagsAsResourceId = true
+                        testTag = liveHost
+                    }
+                }
                 .graphicsLayer { alpha = profileFade.value }
                 .fillMaxSize(),
         ) {
@@ -302,6 +312,7 @@ fun HomeScreen(
                                     knobMirrorRotation = state.knobMirrorRotation,
                                     diagSummary = state.hardwareDiagSummary,
                                     padSlots = pagePadSlots,
+                                    exposeHidKeys = liveHost != null && page == displayedPage,
                                     grid = state.studioDeck?.pages?.pages?.getOrNull(page),
                                     style = style,
                                     status = state.studioConnection.status,
@@ -432,6 +443,7 @@ fun HomeScreen(
                                     knobMirrorRotation = state.knobMirrorRotation,
                                     diagSummary = state.hardwareDiagSummary,
                                     padSlots = pagePadSlots,
+                                    exposeHidKeys = liveHost != null && page == displayedPage,
                                     grid = state.studioDeck?.pages?.pages?.getOrNull(page),
                                     style = style,
                                     status = state.studioConnection.status,

@@ -22,7 +22,19 @@ internal data class KeyboardState(
     val message: Int = R.string.hid_off,
     val hosts: Map<String, String> = emptyMap(),
     val selected: String? = null,
-)
+    val connected: Boolean = false,
+) {
+    val hostTag: String?
+        get() {
+            val address = selected ?: return null
+            if (!enabled || !connected || address !in hosts || !addressPattern.matches(address)) return null
+            return "deckbridge_hid_host_" + address.takeLast(5).replace(":", "").lowercase()
+        }
+
+    private companion object {
+        val addressPattern = Regex("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
+    }
+}
 
 internal class FunctionKeyboard(private val app: Context, private val scope: CoroutineScope) {
     private val preference = booleanPreferencesKey("bluetooth_function_keys")
