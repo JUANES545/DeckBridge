@@ -16,14 +16,14 @@ https://github.com/user-attachments/assets/c0245fab-afc5-4aa8-a64e-263c72684ed2
 
 ## Pair your first computer
 
-1. Install DeckBridge 3.0.1 on Android 7.0 or later. Download and run [DeckBridge Agent](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) on your computer.
+1. Install DeckBridge on Android 7.0 or later. Download and run [DeckBridge Agent](https://github.com/JUANES545/DeckBridgeAgent/releases/latest) on your computer.
 2. In the agent, open **Studio**, select **Activar HTTPS** and confirm your computer’s private LAN or Tailscale IPv4 address. Choose **Vincular** to create an invitation. Your phone must be able to reach that address on TCP port `8768`.
 3. On Android, choose **Pair with Studio (HTTPS)** in the guide or Settings. If you already have saved computers, choose **Pair a computer** below the list. Scan the Studio QR with the camera, choose a private QR image or invitation file, or paste the invitation locally. Verify the address and certificate fingerprint against the computer before pairing. The invitation expires after two minutes. Do not share it.
 4. Select the paired address and check for a measured response time. Studio pairing is separate from classic LAN. The app will not switch to HTTP automatically.
 
 Use separate pages for different tasks. You can keep a Windows computer and a Mac paired and switch between them without rebuilding your deck.
 
-**Settings → Replay setup guide** reopens the guide without clearing profiles, calibration or pairings. Only the live scanner asks for camera access. Bluetooth access is optional under **Keyboard & host** for battery and keep-awake features.
+**Settings → Replay setup guide** reopens the guide without clearing profiles, calibration or pairings. Only the live scanner asks for camera access. Bluetooth access is optional under **Keyboard & host** for battery, keep-awake and function keys.
 
 If the certificate date is invalid, check both clocks and time zones. After a network failure, Studio waits 1, 2, 4, 8 and then 10 seconds between HTTPS status attempts while the app is visible. A successful check resets the delay. **Check HTTPS connection** retries the status request, not the last action. For a revoked link, forget the saved address and create a new invitation.
 
@@ -40,6 +40,17 @@ For legacy pairing, enable classic LAN (HTTP) on the computer if your agent supp
 Turn on **Settings → Button vibration** for a short pulse when you tap a button. Android touch feedback must also be enabled. Swipes and hardware shortcuts do not trigger the pulse.
 
 Open **Keyboard & host** to calibrate keys and knobs, adjust Bluetooth keep-awake or change automatic host detection. **Diagnostics & logs** shows saved mappings and recent input.
+
+### Bluetooth function keys (F1–F24)
+
+Off by default. You need Android 9 or later and a phone that supports Bluetooth HID Device. The computer receives keyboard input directly from your phone, without a network connection or desktop agent.
+
+1. In **Settings → Keyboard & host**, turn on **Bluetooth function keys (F1–F24)**. Allow Nearby devices access if prompted.
+2. If the computer is not paired, choose **Make phone visible for 2 minutes**, confirm the Android prompt and add the phone from your computer’s Bluetooth settings. Check the pairing code on both devices. Refresh the list in DeckBridge and select your computer. Wait for **Bluetooth keyboard connected**.
+3. Hold a pad and choose **Single key**, or select a pad in **Studio → Edit → Tap** with sequences off. Choose F1–F24 and save. You can also import the [two-page function key deck](app/src/test/resources/F1-F24.deckbridge) in **Studio → Profiles**.
+4. Focus the target app on your computer and tap a pad on the live deck. Some apps do not bind F13–F24 by default.
+
+Studio can [exchange profiles](docs/studio.md#bluetooth-function-keys) with the computer. Importing a profile never enables Bluetooth or selects a host. The Bluetooth destination is independent of the Studio or LAN host. Leaving the app disconnects the keyboard. Select your computer again when you return. If registration fails, close any other Bluetooth HID app and refresh.
 
 ## In-app updates
 

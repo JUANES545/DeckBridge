@@ -66,5 +66,14 @@ class FunctionKeyTest {
         val reports = mutableListOf<ByteArray>()
         assertFalse(KeyboardReports.tap(FunctionKey.all.last()) { reports.add(it); false })
         assertEquals(listOf(0x73, 0, 0), reports.map { it[2].toInt() })
+        reports.clear()
+        assertThrows(SecurityException::class.java) {
+            KeyboardReports.tap(FunctionKey.all.first()) {
+                reports.add(it)
+                if (reports.size == 1) throw SecurityException()
+                true
+            }
+        }
+        assertEquals(listOf(0x3a, 0), reports.map { it[2].toInt() })
     }
 }

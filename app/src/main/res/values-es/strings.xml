@@ -286,6 +286,8 @@
     <string name="hid_not_sent">No se confirmó el envío. Revisa Ajustes → Teclado y equipo.</string>
     <string name="hid_disconnect">Desconectar teclado</string>
     <string name="hid_pair">Abrir ajustes de Bluetooth</string>
+    <string name="hid_discover">Hacer visible el teléfono durante 2 minutos</string>
+    <string name="hid_manual_pair">Abre los ajustes de Bluetooth de Android para vincular tu equipo.</string>
     <string name="hid_refresh">Actualizar dispositivos Bluetooth</string>
     <string name="hid_connect">Conectar teclado a %1$s</string>
     <string name="settings_lan_host_label">Nombre o IP del PC</string>

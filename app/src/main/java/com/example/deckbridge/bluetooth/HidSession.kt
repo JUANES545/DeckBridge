@@ -29,6 +29,7 @@ internal class HidSession(
     private var closed = false
     private var selected: BluetoothDevice? = null
     private var connected = false
+    private var leds: Byte = 0
     private val timeout = Runnable { if (!closed) fail(if (registered) R.string.hid_lost else R.string.hid_busy) }
 
     private inline fun guarded(block: () -> Unit) {
@@ -122,8 +123,27 @@ internal class HidSession(
     }
 
     override fun onGetReport(device: BluetoothDevice, type: Byte, id: Byte, bufferSize: Int) = guarded {
-        if (registered && type == BluetoothHidDevice.REPORT_TYPE_INPUT && id.toInt() == 0) {
-            proxy?.replyReport(device, type, id, KeyboardReports.neutral())
+        if (!registered) return@guarded
+        val report = when (type) {
+            BluetoothHidDevice.REPORT_TYPE_INPUT -> KeyboardReports.neutral()
+            BluetoothHidDevice.REPORT_TYPE_OUTPUT -> byteArrayOf(leds)
+            else -> null
+        }
+        if (id.toInt() != 0 || report == null || bufferSize in 1 until report.size) {
+            proxy?.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_PARAM)
+        } else {
+            proxy?.replyReport(device, type, id, report)
+        }
+    }
+
+    override fun onSetReport(device: BluetoothDevice, type: Byte, id: Byte, data: ByteArray) = guarded {
+        if (!registered) return@guarded
+        // Hosts set the keyboard lock LEDs during setup, before the user selects a computer.
+        if (id.toInt() == 0 && type == BluetoothHidDevice.REPORT_TYPE_OUTPUT && data.size == 1) {
+            leds = data[0]
+            proxy?.reportError(device, BluetoothHidDevice.ERROR_RSP_SUCCESS)
+        } else {
+            proxy?.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_PARAM)
         }
     }
 

@@ -8,6 +8,12 @@ Select **Style** to change the theme, tile color, text size, background, immersi
 
 The VS Code, Discord and Premiere templates send named keyboard shortcuts to the focused app. They assume default key mappings. Spotify uses system media controls. The Games template uses generic keys, not a game-specific integration. OBS requires hotkeys configured and exposed by the selected agent.
 
+## Bluetooth function keys
+
+In a compatible [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#readme), open [F1-F24.deckbridge](../app/src/test/resources/F1-F24.deckbridge), edit the pads and share the profile in Studio. On Android, select the paired HTTPS host in **Studio → Hosts → Fetch proposal**, review the two 4 × 3 pages and save. To send edits back, choose **Propose this profile** and approve the change on the computer. For file transfer, use **Profiles → Import** or export a copy.
+
+Each direct pad stores `"kind":"key"`, a lowercase `intentId` from `deck.intent.key.f1` through `deck.intent.key.f24`, and `"payload":{}`. Function keys cannot be steps, gestures, toggles, folders or knob bindings. Preview, profile changes, physical controls and reconnects do not send them. A live tap sends a single Bluetooth keyboard press and release to the [manually selected device](../README.md#bluetooth-function-keys-f1f24). No key goes to Studio, classic LAN or Mac Bridge, even on failure. A successful Bluetooth send does not confirm that the focused app acted on the key.
+
 ## File boundary
 
 The UTF-8 JSON file has a 1 MiB limit, `format: "deckbridge"`, `version: 1`, `name` and `deck`. The deck uses `schemaVersion: 4`, zero-based `activePageIndex`, 1–10 pages, three shared `knobs`, and optional `profileName` and `style`. Each page has 1–6 `columns` and `rows`, with one button per cell in row-major order. Omitted dimensions default to 3. The [media fixture](../app/src/test/resources/Media.deckbridge) and [image fixture](../app/src/test/resources/studio-roundtrip.deckbridge) exercise desktop interoperability.

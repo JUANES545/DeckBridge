@@ -1,7 +1,12 @@
 package com.example.deckbridge.ui.settings
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.bluetooth.BluetoothAdapter
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -712,6 +717,23 @@ private fun FunctionKeyboardSettings() {
     }
     val keyboard = (context.applicationContext as DeckBridgeApplication).functionKeyboard
     val state by keyboard.state.collectAsStateWithLifecycle()
+    fun launchBluetooth(intent: Intent) {
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.hid_manual_pair, Toast.LENGTH_LONG).show()
+        } catch (_: SecurityException) {
+            Toast.makeText(context, R.string.hid_permission, Toast.LENGTH_LONG).show()
+        }
+    }
+    fun pair() {
+        launchBluetooth(Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+            .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120))
+    }
+    val advertise = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted && keyboard.state.value.enabled) pair()
+        else if (!granted) Toast.makeText(context, R.string.hid_manual_pair, Toast.LENGTH_LONG).show()
+    }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) keyboard.refresh()
     }
@@ -733,9 +755,15 @@ private fun FunctionKeyboardSettings() {
     if (state.selected != null || state.message == R.string.hid_registering) {
         OutlinedButton(onClick = touchClick { keyboard.disconnect() }) { Text(stringResource(R.string.hid_disconnect)) }
     } else {
-        val settings = android.content.Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)
-        if (settings.resolveActivity(context.packageManager) != null) {
-            OutlinedButton(onClick = touchClick { context.startActivity(settings) }) { Text(stringResource(R.string.hid_pair)) }
+        if (state.message == R.string.hid_choose || state.message == R.string.hid_empty) {
+            OutlinedButton(onClick = touchClick {
+                if (Build.VERSION.SDK_INT >= 31 &&
+                    context.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED
+                ) advertise.launch(Manifest.permission.BLUETOOTH_ADVERTISE) else pair()
+            }) { Text(stringResource(R.string.hid_discover)) }
+        }
+        OutlinedButton(onClick = touchClick { launchBluetooth(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }) {
+            Text(stringResource(R.string.hid_pair))
         }
         OutlinedButton(onClick = touchClick { keyboard.refresh() }) { Text(stringResource(R.string.hid_refresh)) }
         state.hosts.forEach { (address, label) ->

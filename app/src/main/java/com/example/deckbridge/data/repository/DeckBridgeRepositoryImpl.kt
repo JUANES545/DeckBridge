@@ -1844,8 +1844,7 @@ class DeckBridgeRepositoryImpl(
             val key = FunctionKey.find(cell.intentId)
             if (key != null) {
                 if (dashboardVisible.value && key.allows(cell, source, gesture)) {
-                    val sent = sendFunctionKey(key)
-                    _appState.update { it.copy(lastActionFailed = !sent) }
+                    if (!sendFunctionKey(key)) showActionFailure()
                 }
                 return
             }
@@ -1942,12 +1941,7 @@ class DeckBridgeRepositoryImpl(
                 ) {
                     studio.blocked(if (studio.connection.value.status == null) Receipt.OFFLINE else Receipt.BLOCKED)
                 }
-                _appState.update { it.copy(lastActionFailed = true) }
-                actionFailedClearJob?.cancel()
-                actionFailedClearJob = externalScope.launch {
-                    delay(2_500)
-                    _appState.update { it.copy(lastActionFailed = false) }
-                }
+                showActionFailure()
                 if (gesture == "press") throw CancellationException("Press failed")
             }
         }
@@ -2106,6 +2100,15 @@ class DeckBridgeRepositoryImpl(
                 d0.name,
                 d0.deviceId,
             )
+        }
+    }
+
+    private fun showActionFailure() {
+        _appState.update { it.copy(lastActionFailed = true) }
+        actionFailedClearJob?.cancel()
+        actionFailedClearJob = externalScope.launch {
+            delay(2_500)
+            _appState.update { it.copy(lastActionFailed = false) }
         }
     }
 

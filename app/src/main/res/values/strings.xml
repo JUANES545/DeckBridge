@@ -303,6 +303,8 @@
     <string name="hid_not_sent">Bluetooth key not confirmed. Check Settings → Keyboard &amp; host.</string>
     <string name="hid_disconnect">Disconnect keyboard</string>
     <string name="hid_pair">Open Bluetooth settings</string>
+    <string name="hid_discover">Make phone visible for 2 minutes</string>
+    <string name="hid_manual_pair">Open Android Bluetooth settings to pair your computer.</string>
     <string name="hid_refresh">Refresh Bluetooth devices</string>
     <string name="hid_connect">Connect keyboard to %1$s</string>
     <string name="settings_lan_host_label">PC hostname or IP</string>

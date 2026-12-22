@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 **Language:** Changelog entries and pull request descriptions are written in **English**.
 
+## [Unreleased]
+
+- Add optional Bluetooth HID function keys F1–F24 on supported Android 9+ phones. Assign pads in the grid or Studio and exchange profiles without granting Bluetooth access.
+
 ## [3.0.1] - 2026-12-18
 
 **Android 7.0+ · version code 16 · [DeckBridge Agent 2.0.0](https://github.com/JUANES545/DeckBridgeAgent/releases/tag/v2.0.0) · Studio protocol v1**
