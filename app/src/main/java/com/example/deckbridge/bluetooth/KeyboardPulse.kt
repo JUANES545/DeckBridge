@@ -38,7 +38,7 @@ internal class KeyboardPulse(
         if (closed || busy) return false
         val accepted = if (key.number == 10) {
             // Wake a sleeping Bluetooth link before starting the actual press.
-            send(KeyboardReports.neutral()) && later(280L) { press(key, send) }
+            send(KeyboardReports.neutral()) && later(900L) { press(key, send) }
         } else press(key, send)
         if (!accepted) onFailure(null)
         return accepted
@@ -53,7 +53,7 @@ internal class KeyboardPulse(
         try {
             val down = send(KeyboardReports.down(key))
             accepted = if (down && key.number == 10) {
-                delayed = later(100L, ::release)
+                delayed = later(180L, ::release)
                 delayed
             } else down
         } finally {

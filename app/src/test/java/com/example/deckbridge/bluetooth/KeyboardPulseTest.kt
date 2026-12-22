@@ -23,18 +23,18 @@ class KeyboardPulseTest {
 
     private fun send(report: ByteArray) = events.add(now to report[2].toInt())
 
-    @Test fun onlyF10WakesTheLinkFor280msThenHoldsFor100ms() {
+    @Test fun onlyF10WakesTheLinkFor900msThenHoldsFor180ms() {
         assertTrue(pulse.tap(f10, ::send))
-        advance(279)
+        advance(899)
         assertEquals(listOf(0L to 0), events)
         assertArrayEquals(ByteArray(8), pulse.inputReport())
         advance(1)
-        advance(99)
-        assertEquals(listOf(0L to 0, 280L to 0x43), events)
+        advance(179)
+        assertEquals(listOf(0L to 0, 900L to 0x43), events)
         assertEquals(0x43, pulse.inputReport()[2].toInt())
         advance(1)
         assertArrayEquals(ByteArray(8), pulse.inputReport())
-        assertEquals(listOf(0L to 0, 280L to 0x43, 380L to 0), events)
+        assertEquals(listOf(0L to 0, 900L to 0x43, 1080L to 0), events)
         for (key in FunctionKey.all.filter { it != f10 }) {
             events.clear()
             assertTrue(pulse.tap(key, ::send))
@@ -48,22 +48,22 @@ class KeyboardPulseTest {
         val stale = tasks.keys.single()
         advance(200)
         assertFalse(pulse.tap(f10, ::send))
-        advance(80)
+        advance(700)
         stale.run()
         assertFalse(pulse.tap(FunctionKey.all.first(), ::send))
         assertEquals(0, failures)
-        advance(100)
+        advance(180)
         assertTrue(pulse.tap(f10, ::send))
         stale.run()
-        advance(280)
-        advance(100)
-        assertEquals(listOf(0L to 0, 280L to 0x43, 380L to 0, 380L to 0, 660L to 0x43, 760L to 0), events)
+        advance(900)
+        advance(180)
+        assertEquals(listOf(0L to 0, 900L to 0x43, 1080L to 0, 1080L to 0, 1980L to 0x43, 2160L to 0), events)
     }
 
     @Test fun closingDuringWarmupNeverPressesTheKey() {
         pulse.tap(f10, ::send)
         val stale = tasks.keys.single()
-        advance(279)
+        advance(899)
         assertTrue(pulse.close())
         assertTrue(tasks.isEmpty())
         stale.run()
@@ -72,7 +72,7 @@ class KeyboardPulseTest {
 
     @Test fun disconnectReleasesOriginalHostAndInvalidatesQueuedTask() {
         pulse.tap(f10, ::send)
-        advance(280)
+        advance(900)
         val stale = tasks.keys.single()
         advance(30)
         assertTrue(pulse.close())
@@ -84,21 +84,21 @@ class KeyboardPulseTest {
         next.tap(f10) { other.add(it[2].toInt()) }
         stale.run()
         assertEquals(listOf(0), other)
-        advance(280)
-        advance(100)
+        advance(900)
+        advance(180)
         assertEquals(listOf(0, 0x43, 0), other)
-        assertEquals(listOf(0L to 0, 280L to 0x43, 310L to 0), events)
+        assertEquals(listOf(0L to 0, 900L to 0x43, 930L to 0), events)
     }
 
     @Test fun failedDownOrRejectedTimerReleasesImmediately() {
         assertTrue(pulse.tap(f10) { send(it); it[2].toInt() == 0 })
-        advance(280)
+        advance(900)
         assertTrue(tasks.isEmpty())
         val rejected = KeyboardPulse({ task, delay ->
-            if (delay == 280L) { tasks[task] = now + delay; true } else false
+            if (delay == 900L) { tasks[task] = now + delay; true } else false
         }, {}, { failures++ })
         assertTrue(rejected.tap(f10, ::send))
-        advance(280)
+        advance(900)
         assertEquals(2, failures)
         assertEquals(listOf(0, 0x43, 0, 0, 0x43, 0), events.map { it.second })
     }
@@ -111,17 +111,17 @@ class KeyboardPulseTest {
     }
 
     @Test fun failedReleaseRetriesOnlyTheNeutralReport() {
-        assertTrue(pulse.tap(f10) { send(it); now < 380 })
-        advance(280)
-        advance(100)
+        assertTrue(pulse.tap(f10) { send(it); now < 1080 })
+        advance(900)
+        advance(180)
         assertEquals(1, failures)
-        assertEquals(listOf(0L to 0, 280L to 0x43, 380L to 0, 380L to 0), events)
+        assertEquals(listOf(0L to 0, 900L to 0x43, 1080L to 0, 1080L to 0), events)
     }
 
     @Test fun permissionLossOnReleaseDoesNotEscapeTheTimer() {
-        assertTrue(pulse.tap(f10) { if (now >= 380) throw SecurityException() else send(it) })
-        advance(280)
-        advance(100)
+        assertTrue(pulse.tap(f10) { if (now >= 1080) throw SecurityException() else send(it) })
+        advance(900)
+        advance(180)
         assertEquals(1, failures)
         assertTrue(tasks.isEmpty())
     }

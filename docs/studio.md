@@ -14,7 +14,7 @@ In a compatible [desktop agent](https://github.com/JUANES545/DeckBridgeAgent#rea
 
 Each direct pad stores `"kind":"key"`, a lowercase `intentId` from `deck.intent.key.f1` through `deck.intent.key.f24`, and `"payload":{}`. Function keys cannot be steps, gestures, toggles, folders or knob bindings. Preview, profile changes, physical controls and reconnects do not send them. A live tap sends a single Bluetooth keyboard press and release to the [manually selected device](../README.md#bluetooth-function-keys-f1f24). No key goes to Studio, classic LAN or Mac Bridge, even on failure. A successful Bluetooth send does not confirm that the focused app acted on the key.
 
-F10 first sends a neutral report to wake the Bluetooth link. After 280 ms, DeckBridge presses F10 once and releases it 100 ms later. During both intervals, DeckBridge rejects other function-key taps rather than queuing them. All other function keys release immediately. Closing the keyboard cancels a pending press or attempts to release a held key on the original connection.
+F10 first sends a neutral report to wake the Bluetooth link. After 900 ms, DeckBridge checks that the original host is still connected, presses F10 once and releases it 180 ms later. During both intervals, DeckBridge rejects other function-key taps rather than queuing them. All other function keys release immediately. Closing the keyboard cancels a pending press or attempts to release a held key on the original connection.
 
 ### Identifying live pads with UI Automator
 
@@ -26,7 +26,7 @@ Use an uncompressed UI Automator hierarchy for `com.example.deckbridge` while th
 
 Before a tap, read the tree again and require exactly one expected host and one matching clickable pad beneath it. Stop if either is missing or ambiguous. Do not infer a key from text or reuse coordinates across page or connection changes. These IDs add no remote command interface.
 
-For F10 diagnostics, run `adb logcat -v time -s DeckBridge:I | Select-String -SimpleMatch '[F10]'` in PowerShell before tapping once. Look for `pad_down`, `pad_click`, `dispatch`, then `wake`, `down` and `release` with `sendReport=true` near 0, 280 and 380 ms. A semantic click may skip `pad_down`. `get_report=input` means the host queried the current keyboard state. A `reject=` line identifies a failed check. These lines go only to Logcat and contain no host or profile identifiers. Android accepting the reports does not prove that the desktop received them.
+For F10 diagnostics, run `adb logcat -v time -s DeckBridge:I | Select-String -SimpleMatch '[F10]'` in PowerShell before tapping once. Look for `pad_down`, `pad_click`, `dispatch`, then `wake`, `down` and `release` with `sendReport=true` near 0, 900 and 1080 ms. A semantic click may skip `pad_down`. `get_report=input` means the host queried the current keyboard state. A `reject=` line identifies a failed check. These lines go only to Logcat and contain no host or profile identifiers. Android accepting the reports does not prove that the desktop received them.
 
 ## File boundary
 
